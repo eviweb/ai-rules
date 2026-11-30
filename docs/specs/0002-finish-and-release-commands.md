@@ -59,7 +59,7 @@ Common
 
 Guard and skills
 
-- **G1** The pre-tool guard shall deny `ai-rules finish` and `ai-rules release` run by the agent, including through a path, `uv run` or `bash -c`, with a reason saying that the user runs them.
+- **G1** The pre-tool guard shall deny `ai-rules finish` and `ai-rules release` run by the agent, including through a path, `uv run` or `bash -c`, with a reason saying that the user runs them, unless `--help`, `--dry-run` or `-n` is given as an option (a separate word, not the value of an option such as `--except`, not after `--`): those change nothing.
 - **G2** `ai-rules-finishing-a-branch` shall prepare `.private/COMMIT_MESSAGE` and `.private/PR_BODY.md` and give the `ai-rules finish` line, keeping the manual command block for another forge or when `ai-rules` is not installed; `ai-rules-releasing` shall do the same with `ai-rules release` after the release pull request is merged.
 
 ## Acceptance criteria
@@ -122,6 +122,7 @@ Each scenario becomes a test, against real git repositories with a bare remote a
 
 ## Decisions taken
 
+- `--help` and `--dry-run` allowed to the agent on 2026-11-30 (G1): they change nothing, and a dry run lets the agent check a branch before giving the user the command. Grouped short options (`-yn`) stay denied: the guard only recognizes the separate forms.
 - Paths and `--modified-only`, `--except` added on 2026-11-30 after the first live run: listing twenty files by hand was the friction; no path at all stays an error, so a forgotten file is never committed without being asked for.
 
 - Subcommands of `ai-rules` rather than scripts in the skill folders (2026-11-30): the skills exist only through `ai-rules install`, so the command is present wherever the skill is, including for Codex; the CLI brings completion, logging and the global options of `rules/cli.md`; the guard can match a fixed program name.

@@ -364,3 +364,35 @@ def test_decide_denies_ai_rules_finish_and_release(command: str, repo: Path) -> 
 )
 def test_decide_lets_other_ai_rules_commands_through(command: str, repo: Path) -> None:
     assert decide(command, repo) == NO_DECISION
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ai-rules finish --help",
+        "ai-rules release --help",
+        "ai-rules finish --dry-run .",
+        "ai-rules finish . -n",
+        "ai-rules finish . --except docs --dry-run",
+        "ai-rules release 1.0.0 --dry-run",
+        "uv run ai-rules finish --dry-run .",
+        "bash -c 'ai-rules finish --dry-run .'",
+    ],
+)
+def test_decide_lets_read_only_finish_and_release_through(command: str, repo: Path) -> None:
+    assert decide(command, repo) == NO_DECISION
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ai-rules finish -- --dry-run",
+        "ai-rules finish . --except --dry-run",
+        "ai-rules finish --branch --help",
+        "ai-rules release 1.0.0 --commit -n",
+        "ai-rules finish -yn .",
+        "ai-rules finish . --yes",
+    ],
+)
+def test_decide_denies_finish_when_the_read_only_option_is_not_an_option(command: str, repo: Path) -> None:
+    assert decide(command, repo).action == "deny"

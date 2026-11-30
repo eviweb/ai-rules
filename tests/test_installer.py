@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ai_rules.agent import Agent, ConfigPatch, Link
+from ai_rules.agent import Agent, ConfigPatch, Link, SkillDir
 from ai_rules.installer import (
     _patch_toml_file,
     _xdg_backup_dir,
@@ -371,3 +371,109 @@ def test_migrate_agent_backups_dry_run_makes_no_changes(install_dir: Path) -> No
     assert any("MIGRATE" in a for a in actions)
     assert legacy_dir.exists()
     assert not _xdg_backup_dir("test").exists()
+
+
+# --- stale links: symlinks into the repository that agents.toml no longer declares ---
+
+
+def _stale_fixture(repo_root: Path, install_dir: Path) -> Agent:
+    """Agent declaring entry.md; an old hooks/old.py link into the repo is left behind."""
+    (repo_root / "old.py").write_text("print()")
+    (install_dir / "hooks").mkdir()
+    (install_dir / "hooks" / "old.py").symlink_to(repo_root / "old.py")
+    return make_agent(install_dir, [("entry.md", "entry.md")])
+
+
+def test_status_agent_reports_a_link_into_the_repository_that_is_no_longer_declared(
+    repo_root: Path, install_dir: Path
+) -> None:
+    agent = _stale_fixture(repo_root, install_dir)
+
+    assert ("hooks/old.py", "stale (link no longer declared)") in status_agent(repo_root, agent)
+
+
+def test_install_agent_unlinks_a_stale_link(repo_root: Path, install_dir: Path) -> None:
+    agent = _stale_fixture(repo_root, install_dir)
+
+    actions = install_agent(repo_root, agent)
+
+    assert "UNLINK  hooks/old.py: link no longer declared" in actions
+    assert not (install_dir / "hooks" / "old.py").is_symlink()
+    assert (install_dir / "entry.md").is_symlink()
+
+
+def test_install_agent_dry_run_keeps_a_stale_link(repo_root: Path, install_dir: Path) -> None:
+    (repo_root / "old.py").write_text("print()")
+    (install_dir / "old.py").symlink_to(repo_root / "old.py")
+    agent = make_agent(install_dir, [("entry.md", "entry.md")])
+
+    actions = install_agent(repo_root, agent, dry_run=True)
+
+    assert "UNLINK  old.py: link no longer declared" in actions
+    assert (install_dir / "old.py").is_symlink()
+
+
+def test_remove_agent_unlinks_a_stale_link_and_restores_its_backup(
+    repo_root: Path, install_dir: Path
+) -> None:
+    (install_dir / "old.md").write_text("user content")
+    agent = make_agent(install_dir, [("entry.md", "old.md")])
+    install_agent(repo_root, agent)
+    agent.links = [Link(source="entry.md", target="entry.md")]
+
+    actions = remove_agent(repo_root, agent)
+
+    assert "UNLINK  old.md: link no longer declared" in actions
+    assert (install_dir / "old.md").read_text() == "user content"
+    assert not (install_dir / "old.md").is_symlink()
+
+
+def test_a_dangling_link_into_the_repository_is_stale(repo_root: Path, install_dir: Path) -> None:
+    (install_dir / "gone.md").symlink_to(repo_root / "gone.md")
+    agent = make_agent(install_dir, [("entry.md", "entry.md")])
+
+    install_agent(repo_root, agent)
+
+    assert not (install_dir / "gone.md").is_symlink()
+
+
+def test_links_outside_the_repository_and_declared_links_are_not_stale(
+    repo_root: Path, install_dir: Path, tmp_path: Path
+) -> None:
+    (tmp_path / "mine.md").write_text("mine")
+    (install_dir / "mine.md").symlink_to(tmp_path / "mine.md")
+    agent = make_agent(install_dir, [("entry.md", "entry.md"), ("rules", "rules")])
+
+    install_agent(repo_root, agent)
+
+    assert (install_dir / "mine.md").is_symlink()
+    assert not any(state.startswith("stale") for _, state in status_agent(repo_root, agent))
+
+
+def test_the_search_skips_linked_directories_skill_dirs_and_deeper_levels(
+    repo_root: Path, install_dir: Path
+) -> None:
+    (repo_root / "rules" / "a.md").write_text("a")
+    (repo_root / "skills" / "one").mkdir(parents=True)
+    (repo_root / "skills" / "one" / "SKILL.md").write_text("x")
+    (install_dir / "skills").mkdir()
+    (install_dir / "skills" / "mine").symlink_to(repo_root / "rules" / "a.md")
+    (install_dir / "deep" / "er").mkdir(parents=True)
+    (install_dir / "deep" / "er" / "a.md").symlink_to(repo_root / "rules" / "a.md")
+    agent = make_agent(install_dir, [("rules", "rules")])
+    agent.skill_dirs = [SkillDir(source="skills", target="skills")]
+
+    install_agent(repo_root, agent)
+
+    assert (install_dir / "rules" / "a.md").exists()
+    assert (install_dir / "skills" / "mine").is_symlink()
+    assert (install_dir / "deep" / "er" / "a.md").is_symlink()
+
+
+def test_a_skill_directory_linked_as_a_whole_is_not_stale(repo_root: Path, install_dir: Path) -> None:
+    (repo_root / "skills").mkdir()
+    (install_dir / "skills").symlink_to(repo_root / "skills")
+    agent = make_agent(install_dir, [("entry.md", "entry.md")])
+    agent.skill_dirs = [SkillDir(source="skills", target="skills")]
+
+    assert not any(state.startswith("stale") for _, state in status_agent(repo_root, agent))

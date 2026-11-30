@@ -212,6 +212,8 @@ Settings merge (`[[agents.*.settings_merge]]` in `agents.toml`):
 
 Skill directories (`[[agents.*.skill_dirs]]` in `agents.toml`): each sub-folder of `source` that holds a `SKILL.md` is linked to `<install_dir>/<target>/<folder name>`, one symlink per skill, so skills you write yourself live in the same directory and are never touched. `ai-rules update` unlinks the skills that were deleted from the repository (only symlinks pointing into the source directory are considered ai-rules', never other entries); a real folder with the same name is backed up first. `status` lists one line per skill (`ok`, `not installed`, `symlink mismatch`, `exists (not a symlink)`, `stale`). Claude Code links them under `~/.claude/skills/` and Codex under `~/.agents/skills/` (the user skills directory Codex scans); a target starting with `~` or an absolute path is not relative to `install_dir`. Gemini has no skills yet (phase 6).
 
+Stale links: a symlink in the agent's install directory, or in one of its direct sub-directories such as `hooks/`, that points into this repository but is no longer declared in `[[agents.*.links]]` (a link renamed or removed in a later version). `status` reports it as `stale (link no longer declared)`; `install`, `update` and `remove` unlink it and restore a backed-up file of the same name. Links pointing elsewhere, linked directories and skill directories are left alone.
+
 #### Pre-tool guard (Claude Code)
 
 The permission rules above match every subcommand of a compound command, but not the same program invoked in another form. `ai-rules install` also links `hooks/pre-tool-guard.py` to `~/.claude/hooks/ai-rules-pre-tool-guard.py` and registers it as a `PreToolUse` hook on `Bash` (only the `hooks.PreToolUse` list is merged; your own hooks are left alone). Before each shell command of the agent it:
@@ -226,7 +228,7 @@ It never allows anything, so it can only make the rules stricter. It needs `pyth
 
 `ai-rules remove` is the inverse of `install`:
 
-1. Removes symlinks owned by ai-rules
+1. Removes symlinks owned by ai-rules, stale ones included (links into the repository no longer declared)
 2. Restores the most recent backup if one exists
 3. Reverts config patches (restores `.bak` backup, or removes the patched key)
 4. Reverts settings merges: removes only the entries ai-rules added and restores the scalars it replaced (the file is deleted if it ends up empty)

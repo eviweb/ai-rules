@@ -99,7 +99,7 @@
 - [x] Check in `/context` that scoped rules load on a matching file (shell script, workflow, `CHANGELOG.md`): recorded in `docs/metrics/0.8.0.md`; broad triggers narrowed (`logging`, `compatibility`, `release`)
 - [x] Triggering of `api`, `dependencies`, `tdd`, `testing` measured; narrowed `.sh` and `CHANGELOG.md` rule sets observed (`docs/metrics/0.8.0.md`)
 - [x] Decide whether to narrow `logging` (matches test files via `**/*.py`) and `compatibility` (loads on `pyproject.toml`); rules without a natural file trigger (`tdd`, `release`, `versioning`, ...) are Phase 4 skill candidates. Decided 2026-11-30: neither is narrowed. `paths:` has no exclusion, so keeping `logging` off test files would need positive directories (`src/**`, ...) and would miss flat projects and standalone scripts; its cost is handled by the per-language split instead. `compatibility` stays on manifests: they are rarely read in a session, and that is when the target platform and file locations (XDG) are decided; Python and Node projects have no other natural trigger for the XDG section
-- [ ] Stale top-level link detection (`status` reports, `update` removes links ai-rules no longer declares, like stale skill links)
+- [x] Stale top-level link detection (`status` reports, `update` removes links ai-rules no longer declares, like stale skill links)
 - [x] Skills index in `CLAUDE.md` (four lines, one per skill, checked by a test)
 - [x] Targeted condensation of what `core/` needs to meet its budget, with an invariants test; no global rewrite
 - [ ] Language split of `naming`/`error-handling`/`logging` only if measured worthwhile (not done in 0.8.0: scoped rules already load only on matching source files)

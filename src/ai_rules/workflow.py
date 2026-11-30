@@ -8,8 +8,10 @@ the same command again resumes, since finished steps report ``done``.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Protocol, TextIO
 
 EXIT_OK = 0
 EXIT_STEP_FAILED = 1
@@ -41,18 +43,163 @@ class Step:
     check: Callable[[], None]
 
 
-def run_steps(steps: list[Step], *, dry_run: bool, echo: Callable[[str], None]) -> None:
-    """Run *steps* in order, skipping the done ones; raise ``StepFailed`` on the first bad result."""
+class Reporter(Protocol):
+    """Receives the progress of the steps, to show it to the user."""
+
+    def start(self, name: str) -> None: ...
+    def update(self, name: str, detail: str) -> None: ...
+    def done(self, name: str) -> None: ...
+    def ok(self, name: str) -> None: ...
+    def failed(self, name: str, message: str) -> None: ...
+    def would_run(self, name: str, command: str) -> None: ...
+
+
+class PlainReporter:
+    """One line per outcome, for a log or a pipe; an update is written only when it changes."""
+
+    def __init__(self, echo: Callable[[str], None]) -> None:
+        self._echo = echo
+        self._last_detail: dict[str, str] = {}
+
+    def start(self, name: str) -> None:
+        return None
+
+    def update(self, name: str, detail: str) -> None:
+        if self._last_detail.get(name) != detail:
+            self._last_detail[name] = detail
+            self._echo(f"{name}: {detail}")
+
+    def done(self, name: str) -> None:
+        self._echo(f"{name}: done")
+
+    def ok(self, name: str) -> None:
+        self._echo(f"{name}: ok")
+
+    def failed(self, name: str, message: str) -> None:
+        self._echo(f"{name}: failed")
+
+    def would_run(self, name: str, command: str) -> None:
+        self._echo(f"{name}: would run: {command}")
+
+
+SPINNER_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+_CLEAR_LINE = "\r\x1b[2K"
+_GREEN, _RED, _YELLOW, _GREY, _RESET = "\x1b[32m", "\x1b[31m", "\x1b[33m", "\x1b[90m", "\x1b[0m"
+
+
+class TerminalReporter:
+    """A running line with a spinner, rewritten in place, then the status in colour.
+
+    The log receives the same plain lines as ``PlainReporter``, without escape codes.
+    """
+
+    def __init__(self, out: TextIO, *, color: bool, animate: bool, log: Callable[[str], None],
+                 interval: float = 0.1) -> None:
+        self._out = out
+        self._color = color
+        self._animate = animate
+        self._interval = interval
+        self._plain = PlainReporter(log)
+        self._lock = threading.Lock()
+        self._running: str | None = None
+        self._detail = ""
+        self._frame = 0
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def _paint(self, text: str, colour: str) -> str:
+        return f"{colour}{text}{_RESET}" if self._color else text
+
+    def _draw_running(self) -> None:
+        frame = self._paint(SPINNER_FRAMES[self._frame % len(SPINNER_FRAMES)], _YELLOW)
+        detail = f" {self._detail}" if self._detail else ""
+        self._out.write(f"{_CLEAR_LINE}{frame} {self._running}…{detail}")
+        self._out.flush()
+
+    def _spin(self) -> None:
+        while not self._stop.wait(self._interval):
+            with self._lock:
+                if self._running is None:
+                    return
+                self._frame += 1
+                self._draw_running()
+
+    def _end(self, line: str) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join()
+            self._thread = None
+        with self._lock:
+            self._running = None
+            self._out.write(f"{_CLEAR_LINE}{line}\n")
+            self._out.flush()
+
+    def start(self, name: str) -> None:
+        with self._lock:
+            self._running, self._detail, self._frame = name, "", 0
+            self._draw_running()
+        if self._animate:
+            self._stop.clear()
+            self._thread = threading.Thread(target=self._spin, daemon=True)
+            self._thread.start()
+
+    def update(self, name: str, detail: str) -> None:
+        self._plain.update(name, detail)
+        with self._lock:
+            self._detail = detail
+            self._draw_running()
+
+    def done(self, name: str) -> None:
+        self._plain.done(name)
+        self._end(f"{self._paint('·', _GREY)} {name} {self._paint('done', _GREY)}")
+
+    def ok(self, name: str) -> None:
+        self._plain.ok(name)
+        self._end(f"{self._paint('✓', _GREEN)} {name} {self._paint('ok', _GREEN)}")
+
+    def failed(self, name: str, message: str) -> None:
+        self._plain.failed(name, message)
+        self._end(f"{self._paint('✗', _RED)} {name} {self._paint('failed', _RED)}")
+
+    def would_run(self, name: str, command: str) -> None:
+        self._plain.would_run(name, command)
+        with self._lock:
+            self._out.write(f"{self._paint('→', _GREY)} {name}: would run: {command}\n")
+
+
+def run_steps(
+    steps: list[Step],
+    *,
+    dry_run: bool,
+    echo: Callable[[str], None] | None = None,
+    reporter: Reporter | None = None,
+) -> None:
+    """Run *steps* in order, skipping the done ones; raise ``StepFailed`` on the first bad result.
+
+    Progress goes to *reporter*, or to plain lines through *echo*.
+    """
+    if reporter is None:
+        if echo is None:
+            raise TypeError("run_steps needs echo or reporter")
+        reporter = PlainReporter(echo)
     for step in steps:
         if step.is_done():
-            echo(f"{step.name}: done")
+            reporter.done(step.name)
         elif dry_run:
             for command in step.commands():
-                echo(f"{step.name}: would run: {' '.join(command)}")
+                reporter.would_run(step.name, " ".join(command))
         else:
-            step.run()
-            step.check()
-            echo(f"{step.name}: ok")
+            reporter.start(step.name)
+            try:
+                step.run()
+                step.check()
+            except StepFailed as error:
+                reporter.failed(step.name, str(error))
+                raise
+            except KeyboardInterrupt:
+                reporter.failed(step.name, "interrupted")
+                raise
+            reporter.ok(step.name)
 
 
 def confirm(*, assume_yes: bool, stdin_is_tty: bool, read: Callable[[str], str]) -> None:

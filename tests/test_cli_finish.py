@@ -194,3 +194,23 @@ def test_cli_finish_interrupted_prints_the_resume_command(branch: Project, monke
 
     assert result.exit_code == 130
     assert "To resume: ai-rules finish --branch feat/x" in result.output
+
+
+def test_cli_finish_in_a_terminal_shows_coloured_statuses(branch: Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "_stdout_is_tty", lambda: True)
+
+    result = finish("greet.py", "--yes")
+
+    assert result.exit_code == 0, result.output
+    assert "\x1b[32m✓\x1b[0m commit \x1b[32mok\x1b[0m" in result.output
+    assert "checks…" in result.output
+
+
+def test_cli_finish_in_a_terminal_without_color(branch: Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "_stdout_is_tty", lambda: True)
+
+    result = RUNNER.invoke(cli.app, ["--no-log", "--no-color", "finish", "greet.py", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert "✓ commit ok" in result.output
+    assert "\x1b[3" not in result.output

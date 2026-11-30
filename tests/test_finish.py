@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from ai_rules.finish import FinishPlan, finish_preconditions, finish_report, finish_steps, select_files
+from ai_rules.finish import (
+    FinishPlan,
+    checks_detail,
+    finish_preconditions,
+    finish_report,
+    finish_steps,
+    select_files,
+)
 from ai_rules.forge import RepoContext, resolve_context
 from ai_rules.workflow import PreconditionFailed, StepFailed, run_steps
 from tests.forge_fixtures import Project
@@ -375,3 +382,36 @@ def test_finish_commits_a_deletion_selected_by_directory(project: Project) -> No
 
     assert "README.md" not in project.git("ls-tree", "--name-only", "HEAD")
     assert "greet.py" in project.git("ls-tree", "--name-only", "HEAD")
+
+
+# --- progress (checks) ---
+
+
+@pytest.mark.parametrize(
+    ("states", "elapsed", "expected"),
+    [
+        ([], 5, "waiting for checks to appear (5 s)"),
+        (["PENDING", "PENDING", "SUCCESS"], 65, "2 pending, 1 passed (1 min 05 s)"),
+        (["SUCCESS", "SKIPPED", "FAILURE"], 160, "2 passed, 1 failed (2 min 40 s)"),
+    ],
+)
+def test_checks_detail_counts_states_and_elapsed_time(states: list[str], elapsed: float, expected: str) -> None:
+    assert checks_detail(states, elapsed) == expected
+
+
+def test_finish_checks_step_reports_its_progress(project: Project) -> None:
+    prepare(project)
+    project.set_state(default_checks=[[], ["PENDING"], ["SUCCESS"]])
+    ctx, plan = plan_for(project, ["README.md", "greet.py"])
+    clock = FakeClock()
+    progress: list[tuple[str, str]] = []
+    steps = finish_steps(ctx, plan, poll_interval=5, registration_timeout=60, sleep=clock.sleep, clock=clock.time,
+                         on_progress=lambda name, detail: progress.append((name, detail)))
+
+    run_steps(steps[:4], dry_run=False, echo=lambda line: None)
+
+    assert progress == [
+        ("checks", "waiting for checks to appear (0 s)"),
+        ("checks", "1 pending (5 s)"),
+        ("checks", "1 passed (10 s)"),
+    ]

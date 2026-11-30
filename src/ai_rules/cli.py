@@ -39,8 +39,11 @@ from ai_rules.workflow import (
     EXIT_PRECONDITION,
     EXIT_STEP_FAILED,
     Cancelled,
+    PlainReporter,
     PreconditionFailed,
+    Reporter,
     StepFailed,
+    TerminalReporter,
     confirm,
     run_steps,
 )
@@ -414,6 +417,23 @@ def _stdin_is_tty() -> bool:
     return sys.stdin.isatty()
 
 
+def _stdout_is_tty() -> bool:
+    return sys.stdout.isatty()
+
+
+def _log_only(msg: str) -> None:
+    if _state.log_file is not None:
+        with _state.log_file.open("a") as f:
+            f.write(msg + "\n")
+
+
+def _step_reporter() -> Reporter:
+    """Spinner and colours in a terminal (not with --quiet); plain lines otherwise."""
+    if _stdout_is_tty() and not _state.quiet:
+        return TerminalReporter(sys.stdout, color=not _state.no_color, animate=True, log=_log_only)
+    return PlainReporter(_echo)
+
+
 def _relative_to_top(top: Path, cwd: Path, name: str) -> str:
     """Path of *name* (given from *cwd*) relative to the repository *top*."""
     resolved = Path(os.path.realpath(cwd / name))
@@ -484,10 +504,11 @@ def finish(
             _echo(line)
         if not dry_run:
             confirm(assume_yes=yes, stdin_is_tty=_stdin_is_tty(), read=input)
+        reporter = _step_reporter()
         steps = finish_steps(ctx, plan, poll_interval=CHECKS_POLL_INTERVAL,
                              registration_timeout=CHECKS_REGISTRATION_TIMEOUT, sleep=time.sleep,
-                             clock=time.monotonic)
-        run_steps(steps, dry_run=dry_run, echo=_echo)
+                             clock=time.monotonic, on_progress=reporter.update)
+        run_steps(steps, dry_run=dry_run, reporter=reporter)
         if not dry_run:
             for line in finish_report(ctx, plan):
                 _echo(line)

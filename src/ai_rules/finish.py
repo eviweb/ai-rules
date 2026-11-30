@@ -179,8 +179,9 @@ def finish_steps(
     registration_timeout: float,
     sleep: Callable[[float], None],
     clock: Callable[[], float],
+    on_progress: Callable[[str, str], None] = lambda name, detail: None,
 ) -> list[Step]:
-    """The seven steps of F4, in order."""
+    """The seven steps of F4, in order; *on_progress* receives the progress of the long steps."""
     state = _State(ctx, plan)
     branch, remote, base = plan.branch, ctx.remote, ctx.base
     before: dict[str, str | None] = {}
@@ -238,17 +239,23 @@ def finish_steps(
     # checks
     def checks_run() -> None:
         started = clock()
-        states = check_states(ctx, number())
+
+        def poll() -> list[str]:
+            states = check_states(ctx, number())
+            on_progress("checks", checks_detail(states, clock() - started))
+            return states
+
+        states = poll()
         while not states:
             if clock() - started >= registration_timeout:
                 raise StepFailed(
                     f"checks: no check registered after {registration_timeout:g} s: does the repository have CI?"
                 )
             sleep(poll_interval)
-            states = check_states(ctx, number())
+            states = poll()
         while "PENDING" in states:
             sleep(poll_interval)
-            states = check_states(ctx, number())
+            states = poll()
 
     def checks_check() -> None:
         states = check_states(ctx, number())
@@ -311,6 +318,23 @@ def finish_steps(
              lambda: [["git", "branch", "-d", branch], ["git", "push", remote, "--delete", branch]], delete_run,
              delete_check),
     ]
+
+
+def _duration(seconds: float) -> str:
+    seconds = int(seconds)
+    return f"{seconds // 60} min {seconds % 60:02d} s" if seconds >= 60 else f"{seconds} s"
+
+
+def checks_detail(states: list[str], elapsed: float) -> str:
+    """Progress of the checks step: counts by outcome and the time spent waiting."""
+    if not states:
+        return f"waiting for checks to appear ({_duration(elapsed)})"
+    pending = states.count("PENDING")
+    passed = sum(state in PASSED_CHECK_STATES for state in states)
+    failed = len(states) - pending - passed
+    counts = [f"{count} {label}" for count, label in ((pending, "pending"), (passed, "passed"), (failed, "failed"))
+              if count]
+    return f"{', '.join(counts)} ({_duration(elapsed)})"
 
 
 def finish_resume_command(

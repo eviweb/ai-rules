@@ -287,6 +287,57 @@ def _status_skill_dir(
     return results
 
 
+STALE_LINK_REASON = "link no longer declared"
+
+
+def _stale_links(repo_root: Path, agent: Agent) -> list[Path]:
+    """Symlinks into *repo_root* that no ``[[links]]`` entry declares any more.
+
+    Searched in the install dir and its direct sub-directories only (enough
+    for ``hooks/``; deeper levels hold transcripts and caches). Linked
+    directories are not entered; skill directories are left to the skill
+    pruning, even when linked as a whole.
+    """
+    root = agent.install_path
+    if not root.is_dir():
+        return []
+    repo = repo_root.resolve()
+    declared = {root / link.target for link in agent.links}
+    skill_roots = {_skill_target_root(agent, skill_dir) for skill_dir in agent.skill_dirs}
+
+    def stale_in(directory: Path) -> list[Path]:
+        return [
+            entry
+            for entry in directory.iterdir()
+            if entry.is_symlink()
+            and entry not in declared
+            and entry not in skill_roots
+            and entry.resolve().is_relative_to(repo)
+        ]
+
+    found = stale_in(root)
+    for sub in root.iterdir():
+        if sub.is_dir() and not sub.is_symlink() and sub not in skill_roots:
+            found.extend(stale_in(sub))
+    return sorted(found)
+
+
+def _prune_stale_links(repo_root: Path, agent: Agent, dry_run: bool) -> list[str]:
+    actions: list[str] = []
+    for entry in _stale_links(repo_root, agent):
+        label = entry.relative_to(agent.install_path).as_posix()
+        actions.append(f"UNLINK  {label}: {STALE_LINK_REASON}")
+        if not dry_run:
+            entry.unlink()
+        backup = _find_link_backup(agent.key, entry.name)
+        if backup:
+            actions.append(f"RESTORE {label}: from {backup.parent.name}/")
+            if not dry_run:
+                shutil.move(str(backup), entry)
+                _cleanup_backup_dir(backup.parent)
+    return actions
+
+
 def install_agent(
     repo_root: Path, agent: Agent, dry_run: bool = False
 ) -> list[str]:
@@ -299,6 +350,8 @@ def install_agent(
 
     if not dry_run:
         agent.install_path.mkdir(parents=True, exist_ok=True)
+
+    actions.extend(_prune_stale_links(repo_root, agent, dry_run))
 
     for link in agent.links:
         source, target = _resolve_link(repo_root, agent, link)
@@ -374,6 +427,8 @@ def remove_agent(
             if not dry_run:
                 shutil.move(str(backup), target)
                 _cleanup_backup_dir(backup.parent)
+
+    actions.extend(_prune_stale_links(repo_root, agent, dry_run))
 
     for skill_dir in agent.skill_dirs:
         actions.extend(_remove_skill_dir(repo_root, agent, skill_dir, dry_run))
@@ -480,6 +535,10 @@ def status_agent(repo_root: Path, agent: Agent) -> list[tuple[str, str]]:
         else:
             results.append((link.target, "exists (not a symlink)"))
 
+    results.extend(
+        (entry.relative_to(agent.install_path).as_posix(), f"stale ({STALE_LINK_REASON})")
+        for entry in _stale_links(repo_root, agent)
+    )
     results.extend(status_skill_dirs(repo_root, agent))
 
     for patch in agent.config_patches:

@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Stale links: `ai-rules status` reports a symlink into the repository that `agents.toml` no longer declares (in the install directory or one of its direct sub-directories, such as `hooks/`), and `install`, `update` and `remove` unlink it and restore a backed-up file of the same name. A link renamed or dropped in a later version no longer stays behind, still active; links pointing elsewhere, linked directories and skill directories are left alone
 - Pre-tool guard for Claude Code (`hooks/pre-tool-guard.py`, `PreToolUse` hook on `Bash`, spec `docs/specs/0001-pre-tool-guard.md`): denies a recursive `rm`, `sudo` and `doas` (also inside `bash -c`), a force-push, `git reset --hard`, `git clean`, `git checkout --` and forced branch deletion in the forms the permission rules miss (`bash -c`, `sh -c`, `eval`, `/bin/rm`, `git -C … push --force`, `+refspec`); asks for `find -delete`, `shred`, `--force-with-lease` and inline code with deletion or process primitives; lets the agent commit only with `git commit -s -F .private/COMMIT_MESSAGE`, a non-empty message and no `git -c` setting that skips the commit hooks, signature or identity. It never allows anything; Python standard library, about 20 ms per command; if it fails, the permission rules still apply. `ai-rules status` shows its link, registration and `python3`
 
 ### Fixed

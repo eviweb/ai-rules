@@ -55,6 +55,22 @@ def _cleanup_backup_dir(backup_dir: Path) -> None:
         backup_dir.rmdir()
 
 
+def _unlink_and_restore(
+    link: Path, label: str, agent_key: str, dry_run: bool, reason: str | None = None
+) -> list[str]:
+    """Remove the ai-rules *link* and put back the latest backup of the same name."""
+    actions = [f"UNLINK  {label}: {reason}" if reason else f"UNLINK  {label}"]
+    if not dry_run:
+        link.unlink()
+    backup = _find_link_backup(agent_key, link.name)
+    if backup:
+        actions.append(f"RESTORE {label}: from {backup.parent.name}/")
+        if not dry_run:
+            shutil.move(str(backup), link)
+            _cleanup_backup_dir(backup.parent)
+    return actions
+
+
 def _find_toml_backup(target_file: Path, agent_key: str) -> Path | None:
     """Return the most recent .bak file for *target_file* from the XDG backup dir."""
     backup_root = _xdg_backup_dir(agent_key)
@@ -242,15 +258,7 @@ def _remove_skill_dir(
     actions: list[str] = []
 
     for entry in _owned_skill_links(source_dir, target_root):
-        actions.append(f"UNLINK  {label}/{entry.name}")
-        if not dry_run:
-            entry.unlink()
-        backup = _find_link_backup(agent.key, entry.name)
-        if backup:
-            actions.append(f"RESTORE {label}/{entry.name}: from {backup.parent.name}/")
-            if not dry_run:
-                shutil.move(str(backup), entry)
-                _cleanup_backup_dir(backup.parent)
+        actions.extend(_unlink_and_restore(entry, f"{label}/{entry.name}", agent.key, dry_run))
 
     if not actions:
         actions.append(f"SKIP    {label}: no skill managed by ai-rules")
@@ -326,15 +334,7 @@ def _prune_stale_links(repo_root: Path, agent: Agent, dry_run: bool) -> list[str
     actions: list[str] = []
     for entry in _stale_links(repo_root, agent):
         label = entry.relative_to(agent.install_path).as_posix()
-        actions.append(f"UNLINK  {label}: {STALE_LINK_REASON}")
-        if not dry_run:
-            entry.unlink()
-        backup = _find_link_backup(agent.key, entry.name)
-        if backup:
-            actions.append(f"RESTORE {label}: from {backup.parent.name}/")
-            if not dry_run:
-                shutil.move(str(backup), entry)
-                _cleanup_backup_dir(backup.parent)
+        actions.extend(_unlink_and_restore(entry, label, agent.key, dry_run, STALE_LINK_REASON))
     return actions
 
 
@@ -417,16 +417,7 @@ def remove_agent(
             actions.append(f"SKIP    {link.target}: not managed by ai-rules")
             continue
 
-        actions.append(f"UNLINK  {link.target}")
-        if not dry_run:
-            target.unlink()
-
-        backup = _find_link_backup(agent.key, target.name)
-        if backup:
-            actions.append(f"RESTORE {link.target}: from {backup.parent.name}/")
-            if not dry_run:
-                shutil.move(str(backup), target)
-                _cleanup_backup_dir(backup.parent)
+        actions.extend(_unlink_and_restore(target, link.target, agent.key, dry_run))
 
     actions.extend(_prune_stale_links(repo_root, agent, dry_run))
 

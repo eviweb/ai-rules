@@ -17,6 +17,7 @@ from ai_rules.finish import (
     CHECKS_REGISTRATION_TIMEOUT,
     finish_preconditions,
     finish_report,
+    finish_resume_command,
     finish_steps,
     finish_summary,
 )
@@ -465,6 +466,15 @@ def finish(
     precondition error, 3 cancelled.
     """
     cwd = Path.cwd()
+    ctx = plan = None
+
+    def resume_hint() -> None:
+        if ctx is None or plan is None:
+            return
+        command = finish_resume_command(ctx, plan, paths=paths or [], modified_only=modified_only,
+                                        excluded=except_paths or [], base=base, remote=remote)
+        _echo(f"To resume: {command}", err=True)
+
     try:
         ctx = resolve_context(cwd, remote=remote, base=base, branch=branch)
         relative = [_relative_to_top(ctx.top, cwd, name) for name in paths or []]
@@ -490,9 +500,11 @@ def finish(
     except StepFailed as error:
         _echo(f"Error: {error}", err=True)
         _echo("Fix the cause, then run the same command again to resume.", err=True)
+        resume_hint()
         raise typer.Exit(EXIT_STEP_FAILED) from None
     except KeyboardInterrupt:
         _echo("\ninterrupted: run the same command again to resume", err=True)
+        resume_hint()
         raise typer.Exit(EXIT_INTERRUPTED) from None
 
 

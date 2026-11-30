@@ -44,6 +44,7 @@ Common
   6. **update the base**: `git checkout <base>` and `git pull --ff-only <remote> <base>`; checked: the merge commit is in `HEAD` and `HEAD` equals the remote base.
   7. **delete the branch**: done when it is gone locally and on the remote; otherwise `git branch -d <branch>` and `git push <remote> --delete <branch>` for whichever still exists; checked: gone from both.
 - **F5** At the end, the command shall print the pull request URL and the merge commit.
+- **F6** When a step fails or the user interrupts the run, the command shall print the command that resumes it: `ai-rules finish --branch <branch>`, with `--base` and `--remote` when they were given, and the paths, `--modified-only` and `--except` as typed while the commit is not made yet.
 
 `ai-rules release <X.Y.Z> [--commit <sha>] [--remote <name>] [--base <branch>] [--yes] [--dry-run]`
 

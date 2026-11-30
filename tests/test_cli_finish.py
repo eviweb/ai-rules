@@ -156,3 +156,41 @@ def test_cli_finish_except_everything_is_a_precondition_error(branch: Project) -
 
     assert result.exit_code == 2
     assert "no file selected" in result.output
+
+
+def test_cli_finish_failure_after_the_commit_prints_the_resume_command(branch: Project) -> None:
+    branch.set_state(default_checks=[["FAILURE"]])
+
+    result = finish("greet.py", "--yes", "--remote", "github")
+
+    assert result.exit_code == 1
+    assert "To resume: ai-rules finish --branch feat/x --remote github" in result.output
+
+
+def test_cli_finish_failure_before_the_commit_repeats_the_paths(branch: Project) -> None:
+    hooks = branch.path.parent / "failing-hooks"
+    hooks.mkdir()
+    (hooks / "pre-commit").write_text("#!/bin/sh\nexit 1\n")
+    (hooks / "pre-commit").chmod(0o755)
+    branch.git("config", "core.hooksPath", str(hooks))
+    (branch.path / "notes.txt").write_text("n\n")
+    (branch.path / "README.md").write_text("# Changed\n")
+
+    result = finish(".", "--except", "notes.txt", "--modified-only", "--yes")
+
+    assert result.exit_code == 1
+    assert "To resume: ai-rules finish . --modified-only --except notes.txt --branch feat/x" in result.output
+
+
+def test_cli_finish_interrupted_prints_the_resume_command(branch: Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    branch.set_state(default_checks=[["PENDING"]])
+
+    def interrupt(seconds: float) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.time, "sleep", interrupt)
+
+    result = finish("greet.py", "--yes")
+
+    assert result.exit_code == 130
+    assert "To resume: ai-rules finish --branch feat/x" in result.output

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -252,8 +253,18 @@ def test_find_repo_root_accepts_a_git_file_for_worktrees(tmp_path: Path) -> None
     assert find_repo_root(tmp_path) == str(tmp_path)
 
 
-def test_find_repo_root_returns_none_outside_a_repository(tmp_path: Path) -> None:
-    assert find_repo_root(tmp_path) is None
+def test_find_repo_root_returns_none_outside_a_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Hide everything above tmp_path: a .git in a parent of the pytest base
+    # directory (another process, a custom --basetemp) must not decide the result.
+    real_exists = os.path.exists
+    monkeypatch.setattr(
+        os.path, "exists", lambda path: str(path).startswith(str(tmp_path)) and real_exists(path)
+    )
+    (tmp_path / "sub").mkdir()
+
+    assert find_repo_root(tmp_path / "sub") is None
 
 
 @pytest.mark.parametrize("command", ["git", "git --version", "bash script.sh", "eval"])

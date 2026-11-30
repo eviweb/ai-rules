@@ -579,14 +579,33 @@ def _decide_simple(simple: SimpleCommand, cwd: str, depth: int) -> Decision:
 
 AI_RULES_PUBLISHING_COMMANDS = frozenset({"finish", "release"})
 AI_RULES_OPTIONS_WITH_VALUE = frozenset({"--log-dir"})
+PUBLISHING_OPTIONS_WITH_VALUE = frozenset({"--branch", "--base", "--remote", "--except", "--commit", "--log-dir"})
+READ_ONLY_OPTIONS = frozenset({"--help", "--dry-run", "-n"})
+
+
+def _is_read_only(args: tuple[str, ...]) -> bool:
+    """True when ``--help`` or ``--dry-run``/``-n`` is given as an option: not a value, not after ``--``."""
+    index = 0
+    while index < len(args):
+        word = args[index]
+        if word == "--":
+            return False
+        if word in READ_ONLY_OPTIONS:
+            return True
+        index += 2 if word in PUBLISHING_OPTIONS_WITH_VALUE else 1
+    return False
 
 
 def _decide_ai_rules(args: tuple[str, ...]) -> Decision:
-    """Spec 0002 G1: ``ai-rules finish`` and ``ai-rules release`` publish; only the user runs them."""
+    """Spec 0002 G1: ``ai-rules finish`` and ``ai-rules release`` publish; only the user runs them.
+
+    ``--help`` and ``--dry-run`` change nothing, so the agent may run them.
+    """
     index = _skip_options(args, 0, set(AI_RULES_OPTIONS_WITH_VALUE))
-    if index < len(args) and args[index] in AI_RULES_PUBLISHING_COMMANDS:
+    if index < len(args) and args[index] in AI_RULES_PUBLISHING_COMMANDS and not _is_read_only(args[index + 1:]):
         return Decision("deny", f"ai-rules {args[index]} commits, pushes, merges or publishes: "
-                                "the user runs them; give the user the command instead")
+                                "the user runs them; give the user the command instead "
+                                "(--help and --dry-run are allowed)")
     return NO_DECISION
 
 

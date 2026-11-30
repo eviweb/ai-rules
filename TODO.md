@@ -136,7 +136,10 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 ### Finish and release commands (0.11.0, spec `docs/specs/0002-finish-and-release-commands.md`)
 - [x] `ai-rules finish`: checked, resumable steps from commit to branch deletion; guard denies it and `release` to the agent
 - [x] `ai-rules finish` path selection: directories, `--modified-only`, `--except` (repeatable)
-- [ ] `ai-rules finish` fewer YubiKey touches: remote state through the GitHub API, remote branch deleted through the API, one shared SSH connection per run (on hold: the user first tries `ControlMaster` for `github.com` in `~/.ssh/config`)
+- [x] `ai-rules finish` fewer YubiKey touches: dropped, `ControlMaster` for `github.com` in the user's `~/.ssh/config` leaves one touch (the signature)
+- [x] Guard: `--help` and `--dry-run` of `finish` and `release` allowed to the agent
+- [ ] `ai-rules finish`: print the exact command that resumes after a failure
+- [ ] Step progress: running indicator, status in colour, checks count and elapsed time
 - [ ] `ai-rules release X.Y.Z`: CI on the merge commit, tag on that exact commit, remote tag checked through the API, GitHub release
 - [ ] `ai-rules-finishing-a-branch` and `ai-rules-releasing` give the commands, the manual block as the fallback
 ### R6 — Cross-agent parity (0.11.0, breaking)

@@ -98,7 +98,7 @@
 - [x] Metrics `docs/metrics/0.8.0.md` with the `/context` measurement after `ai-rules update`
 - [x] Check in `/context` that scoped rules load on a matching file (shell script, workflow, `CHANGELOG.md`): recorded in `docs/metrics/0.8.0.md`; broad triggers narrowed (`logging`, `compatibility`, `release`)
 - [x] Triggering of `api`, `dependencies`, `tdd`, `testing` measured; narrowed `.sh` and `CHANGELOG.md` rule sets observed (`docs/metrics/0.8.0.md`)
-- [ ] Decide whether to narrow `logging` (matches test files via `**/*.py`) and `compatibility` (loads on `pyproject.toml`); rules without a natural file trigger (`tdd`, `release`, `versioning`, ...) are Phase 4 skill candidates
+- [x] Decide whether to narrow `logging` (matches test files via `**/*.py`) and `compatibility` (loads on `pyproject.toml`); rules without a natural file trigger (`tdd`, `release`, `versioning`, ...) are Phase 4 skill candidates. Decided 2026-11-30: neither is narrowed. `paths:` has no exclusion, so keeping `logging` off test files would need positive directories (`src/**`, ...) and would miss flat projects and standalone scripts; its cost is handled by the per-language split instead. `compatibility` stays on manifests: they are rarely read in a session, and that is when the target platform and file locations (XDG) are decided; Python and Node projects have no other natural trigger for the XDG section
 - [ ] Stale top-level link detection (`status` reports, `update` removes links ai-rules no longer declares, like stale skill links)
 - [x] Skills index in `CLAUDE.md` (four lines, one per skill, checked by a test)
 - [x] Targeted condensation of what `core/` needs to meet its budget, with an invariants test; no global rewrite
@@ -128,7 +128,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] PR G1: `docs/metrics/0.9.0.md`, README, CHANGELOG, listing budget test (5 KiB)
 - [x] PR G2: release 0.9.0 (`release/0.9.0`, first run of `ai-rules-releasing`)
 - [x] After 0.9.0: narrow `rules/docs.md` to the doc-sync duties; its project-setup part (`.gitignore` template, community files, `TODO.md` structure) is already in `ai-rules-starting-a-project` and makes a `VERSION` read cost ~1.6k of its ~2.1k (`docs/metrics/0.9.0.md`)
-- [ ] After 0.9.0: per-language split of `naming`, `error-handling`, `testing`, `logging` with the same manifest-driven mechanism, adding Rust and PHP (a read of one `.py` file loads about 7 KB of other languages today)
+- [ ] After 0.9.0: per-language split of `naming`, `error-handling`, `testing`, `logging` with the same manifest-driven mechanism, adding Rust and PHP (a read of one `.py` file loads about 7 KB of other languages today); this also covers the cost of `logging` on test files, which is not narrowed by path
 
 ### R5 — Hooks (0.10.0)
 - [x] R5a `pre-tool-guard` (spec `docs/specs/0001-pre-tool-guard.md`, pytest, latency p95 20 ms); after merge: `ai-rules update` and a live check in a new session

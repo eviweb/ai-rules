@@ -573,6 +573,23 @@ def _decide_simple(simple: SimpleCommand, cwd: str, depth: int) -> Decision:
     return NO_DECISION
 
 
+SEPARATE_CALL_HINT = "run the other commands of this call in a separate call"
+
+
 def decide(command: str, cwd: str | os.PathLike[str]) -> Decision:
-    """Decide on a shell command the agent is about to run from *cwd*."""
-    return _decide_text(command, os.fspath(cwd), depth=0)
+    """Decide on a shell command the agent is about to run from *cwd*.
+
+    A deny covers the whole tool call; when the call holds several commands,
+    the reason tells the agent to rerun the others on their own.
+    """
+    decision = _decide_text(command, os.fspath(cwd), depth=0)
+    if decision.action == "deny" and _holds_several_commands(command):
+        return Decision("deny", f"{decision.reason}; {SEPARATE_CALL_HINT}")
+    return decision
+
+
+def _holds_several_commands(command: str) -> bool:
+    try:
+        return len(parse_commands(command)) > 1
+    except GuardParseError:
+        return False

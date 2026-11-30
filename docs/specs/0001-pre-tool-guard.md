@@ -38,7 +38,7 @@ Decisions
 
 Output and failure
 
-- **R11** The guard shall report a deny or an ask as `hookSpecificOutput` with `permissionDecision` and a `permissionDecisionReason` in English that names the matched form and the expected alternative; when several simple commands match, the most restrictive decision wins (deny over ask).
+- **R11** The guard shall report a deny or an ask as `hookSpecificOutput` with `permissionDecision` and a `permissionDecisionReason` in English that names the matched form and the expected alternative; when several simple commands match, the most restrictive decision wins (deny over ask). A deny covers the whole call, since Claude Code takes one decision per tool call; when the call holds several simple commands, the reason also tells the agent to run the other commands in a separate call.
 - **R12** If the input cannot be read or parsed, or a quote is unbalanced, then the guard shall ask, with a reason saying the command could not be analysed.
 - **R13** If the guard itself fails (an exception), then it shall exit with a non-zero code other than 2 and a message on stderr, so that Claude Code shows a hook error and the permission rules still apply.
 

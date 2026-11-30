@@ -300,3 +300,21 @@ def test_decide_denies_a_commit_behind_bypassing_global_options(command: str, re
 
 def test_decide_keeps_harmless_global_options_on_the_reviewed_commit(repo: Path) -> None:
     assert decide("git -c color.ui=never commit -s -F .private/COMMIT_MESSAGE", repo) == NO_DECISION
+
+
+SEPARATE_CALL_HINT = "run the other commands of this call in a separate call"
+
+
+def test_decide_tells_the_agent_to_rerun_the_harmless_part_of_a_denied_compound_call(repo: Path) -> None:
+    decision = decide("ls -la /tmp/x; bash -c 'rm -rf /tmp/x'", repo)
+
+    assert decision.action == "deny"
+    assert SEPARATE_CALL_HINT in decision.reason
+
+
+def test_decide_gives_no_rerun_hint_for_a_single_command(repo: Path) -> None:
+    assert SEPARATE_CALL_HINT not in decide("rm -rf x", repo).reason
+
+
+def test_decide_gives_no_rerun_hint_for_an_ask(repo: Path) -> None:
+    assert SEPARATE_CALL_HINT not in decide("ls; git push --force-with-lease", repo).reason

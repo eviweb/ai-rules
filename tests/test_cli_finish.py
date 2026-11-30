@@ -106,7 +106,7 @@ def test_cli_finish_takes_files_relative_to_the_current_directory(
     result = finish("x.py", "../greet.py", "--yes")
 
     assert result.exit_code == 0, result.output
-    assert "files: sub/x.py, greet.py" in result.output
+    assert "files:\n  greet.py\n  sub/x.py\n" in result.output
 
 
 def test_cli_finish_rejects_a_file_outside_the_repository(branch: Project) -> None:
@@ -137,3 +137,22 @@ def test_cli_finish_interrupted_exits_130_and_says_how_to_resume(
     assert result.exit_code == 130
     assert "interrupted" in result.output
     assert "run the same command again" in result.output
+
+
+def test_cli_finish_takes_a_directory_with_except_and_modified_only(branch: Project) -> None:
+    (branch.path / "README.md").write_text("# Changed\n")
+    (branch.path / "notes.txt").write_text("n\n")
+
+    result = finish(".", "--except", "notes.txt", "--dry-run")
+    modified = finish(".", "--modified-only", "--dry-run")
+
+    assert "files:\n  README.md\n  greet.py\ntitle:" in result.output
+    assert "files:\n  README.md\ntitle:" in modified.output
+    assert "commit: would run: git add -- README.md greet.py" in result.output
+
+
+def test_cli_finish_except_everything_is_a_precondition_error(branch: Project) -> None:
+    result = finish(".", "--except", ".", "--yes")
+
+    assert result.exit_code == 2
+    assert "no file selected" in result.output

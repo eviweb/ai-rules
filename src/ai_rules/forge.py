@@ -148,13 +148,21 @@ def staged_paths(ctx: RepoContext) -> list[str]:
     return run(["git", "diff", "--cached", "--name-only", "-z"], ctx.top).split("\0")[:-1]
 
 
+def status_entries(ctx: RepoContext, paths: tuple[str, ...]) -> list[tuple[str, str]]:
+    """``(status code, file)`` for every changed, added, deleted or untracked file under *paths*.
+
+    Paths are relative to the top; ignored files are never listed; ``??`` marks an untracked file.
+    """
+    if not paths:
+        return []
+    output = run(["git", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", *paths],
+                 ctx.top)
+    return [(entry[:2], entry[3:]) for entry in output.split("\0") if len(entry) > 3]
+
+
 def changed_paths(ctx: RepoContext, files: tuple[str, ...]) -> list[str]:
     """Those of *files* (relative to the top) that differ from HEAD: modified, added, deleted or untracked."""
-    if not files:
-        return []
-    output = run(["git", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", *files],
-                 ctx.top)
-    return [entry[3:] for entry in output.split("\0") if len(entry) > 3]
+    return [path for _, path in status_entries(ctx, files)]
 
 
 def _check_state(item: dict[str, str]) -> str:

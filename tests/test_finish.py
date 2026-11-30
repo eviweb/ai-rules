@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ai_rules.finish import FinishPlan, finish_preconditions, finish_report, finish_steps
+from ai_rules.finish import FinishPlan, finish_preconditions, finish_report, finish_steps, select_files
 from ai_rules.forge import RepoContext, resolve_context
 from ai_rules.workflow import PreconditionFailed, StepFailed, run_steps
 from tests.forge_fixtures import Project
@@ -87,7 +87,7 @@ def test_finish_never_passes_force_or_capital_d(project: Project) -> None:
     calls = project.git_calls() + project.gh_calls()
     forbidden = {"--force", "-f", "-D", "--force-with-lease", "--admin"}
     assert not [call for call in calls if forbidden & set(call)]
-    assert ["add", "--", "README.md"] in calls
+    assert ["add", "--", "README.md", "greet.py"] in calls
     assert ["commit", "-s", "-F", ".private/COMMIT_MESSAGE"] in calls
 
 
@@ -300,3 +300,78 @@ def test_finish_dry_run_lists_commands_and_changes_nothing(project: Project) -> 
     assert "push: would run: git push -u github feat/x" in lines
     assert project.state().get("prs", []) == []
     assert project.remote_sha("refs/heads/feat/x") is None
+
+
+# --- path selection (F1b) ---
+
+
+def changes_with_subdirectory(project: Project) -> RepoContext:
+    prepare(project)
+    (project.path / "sub").mkdir()
+    (project.path / "sub" / "a.py").write_text("a = 1\n")
+    return context(project)
+
+
+def test_select_a_directory_takes_every_changed_new_and_untracked_file_under_it(project: Project) -> None:
+    ctx = changes_with_subdirectory(project)
+
+    assert select_files(ctx, (".",)) == ("README.md", "greet.py", "sub/a.py")
+    assert select_files(ctx, ("sub",)) == ("sub/a.py",)
+
+
+def test_select_never_takes_ignored_files(project: Project) -> None:
+    ctx = changes_with_subdirectory(project)
+
+    assert not [path for path in select_files(ctx, (".",)) if path.startswith(".private")]
+
+
+def test_select_modified_only_drops_new_files(project: Project) -> None:
+    ctx = changes_with_subdirectory(project)
+
+    assert select_files(ctx, (".",), modified_only=True) == ("README.md",)
+
+
+def test_select_except_drops_a_file_and_every_file_under_a_directory(project: Project) -> None:
+    ctx = changes_with_subdirectory(project)
+
+    assert select_files(ctx, (".",), excluded=("greet.py", "sub")) == ("README.md",)
+
+
+def test_select_except_does_not_drop_a_file_sharing_a_prefix(project: Project) -> None:
+    ctx = changes_with_subdirectory(project)
+    (project.path / "subway.py").write_text("x = 1\n")
+
+    assert select_files(ctx, (".",), excluded=("sub",)) == ("README.md", "greet.py", "subway.py")
+
+
+def test_select_takes_a_deleted_file(project: Project) -> None:
+    prepare(project)
+    (project.path / "README.md").unlink()
+
+    assert select_files(context(project), (".",)) == ("README.md", "greet.py")
+
+
+def test_finish_preconditions_select_files_from_a_directory(project: Project) -> None:
+    changes_with_subdirectory(project)
+
+    _, plan = plan_for(project, ["."])
+
+    assert plan.files == ("README.md", "greet.py", "sub/a.py")
+
+
+def test_finish_preconditions_reject_an_empty_selection(project: Project) -> None:
+    prepare(project)
+    ctx = context(project)
+
+    with pytest.raises(PreconditionFailed, match="no file selected"):
+        finish_preconditions(ctx, None, ["."], excluded=("README.md", "greet.py"))
+
+
+def test_finish_commits_a_deletion_selected_by_directory(project: Project) -> None:
+    prepare(project)
+    (project.path / "README.md").unlink()
+
+    finish(project, ["."])
+
+    assert "README.md" not in project.git("ls-tree", "--name-only", "HEAD")
+    assert "greet.py" in project.git("ls-tree", "--name-only", "HEAD")

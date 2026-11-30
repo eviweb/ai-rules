@@ -424,9 +424,9 @@ def _relative_to_top(top: Path, cwd: Path, name: str) -> str:
 
 @app.command()
 def finish(
-    files: Annotated[
+    paths: Annotated[
         Optional[list[str]],
-        typer.Argument(help="Files to commit, relative to the current directory."),
+        typer.Argument(help="Files or directories to commit (. for all changes), relative to the current directory."),
     ] = None,
     branch: Annotated[
         Optional[str],
@@ -439,6 +439,14 @@ def finish(
     remote: Annotated[
         Optional[str],
         typer.Option("--remote", help="Remote to push to. Defaults to the upstream, or the only remote."),
+    ] = None,
+    modified_only: Annotated[
+        bool,
+        typer.Option("--modified-only", help="Select only files git already tracks (no new file)."),
+    ] = False,
+    except_paths: Annotated[
+        Optional[list[str]],
+        typer.Option("--except", help="File or directory to leave out (repeatable)."),
     ] = None,
     yes: Annotated[
         bool,
@@ -459,8 +467,9 @@ def finish(
     cwd = Path.cwd()
     try:
         ctx = resolve_context(cwd, remote=remote, base=base, branch=branch)
-        relative = [_relative_to_top(ctx.top, cwd, name) for name in files or []]
-        plan = finish_preconditions(ctx, branch, relative)
+        relative = [_relative_to_top(ctx.top, cwd, name) for name in paths or []]
+        excluded = tuple(_relative_to_top(ctx.top, cwd, name) for name in except_paths or [])
+        plan = finish_preconditions(ctx, branch, relative, modified_only=modified_only, excluded=excluded)
         for line in finish_summary(ctx, plan):
             _echo(line)
         if not dry_run:

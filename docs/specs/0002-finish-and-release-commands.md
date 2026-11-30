@@ -21,7 +21,7 @@ Common
 
 - **C1** The commands shall be `ai-rules finish` and `ai-rules release`, subcommands of the existing CLI, with its global options (`--verbose`, `--quiet`, `--debug`, `--no-color`, `--no-log`, `--log-dir`) and shell completion of their options.
 - **C2** Before changing anything, each command shall check its preconditions; if one fails, it shall exit with code 2 and a message naming the failed check and the fix.
-- **C3** Once the preconditions pass, each command shall print a summary (repository, remote, branch or version, the commit concerned, the files, the title) and ask `Continue? [y/N]` once; any answer other than `y` or `yes` cancels with exit code 3 and no change. `--yes` skips the question. Without a terminal on stdin and without `--yes`, the command shall stop with exit code 2.
+- **C3** Once the preconditions pass, each command shall print a summary (repository, remote, branch or version, the commit concerned, the selected files one per line, the title) and ask `Continue? [y/N]` once; any answer other than `y` or `yes` cancels with exit code 3 and no change. `--yes` skips the question. Without a terminal on stdin and without `--yes`, the command shall stop with exit code 2.
 - **C4** `--dry-run` shall check the preconditions, print the summary and the steps it would run with their commands, and change nothing.
 - **C5** Each step shall first check whether its result is already there; if so it shall report `done` and move on; if a different result is there (for example a tag on another commit), it shall stop without touching it.
 - **C6** After running a step, the command shall check the result against git or the GitHub API; if the result is not the expected one, it shall stop with exit code 1, name the step and what was found, and say that running the same command again resumes from there.
@@ -29,13 +29,14 @@ Common
 - **C8** The remote shall default to the upstream of the branch, or to the only remote of the repository; with several remotes and no upstream, the command shall ask for `--remote`. The base shall default to the default branch of the GitHub repository; `--base` overrides it.
 - **C9** A precondition of both commands: `gh` is installed and authenticated for the repository host.
 
-`ai-rules finish [--branch <name>] [--base <branch>] [--remote <name>] [--yes] [--dry-run] [<file>…]`
+`ai-rules finish [--branch <name>] [--base <branch>] [--remote <name>] [--modified-only] [--except <path>]… [--yes] [--dry-run] [<path>…]`
 
 - **F1** The branch shall default to the current branch; it shall not be the base.
-- **F2** Preconditions: `.private/COMMIT_MESSAGE` and `.private/PR_BODY.md` exist and are not empty; no change is staged outside the listed files; when the branch has no commit to make yet, at least one file is listed and each listed file is changed, added or deleted.
+- **F1b** The files to commit shall be selected from the given paths, relative to the current directory: a file stands for itself, a directory (`.` included) for every changed, added, deleted or untracked file under it; files ignored by git are never selected. `--modified-only` shall keep only the files git already tracks (modified or deleted, no new file). `--except <path>`, repeatable, shall drop a file, or every file under a directory, from the selection.
+- **F2** Preconditions: `.private/COMMIT_MESSAGE` and `.private/PR_BODY.md` exist and are not empty; no change is staged outside the selected files; when the branch has no commit to make yet, at least one path is given, each given path holds a change, and the selection is not empty.
 - **F3** The pull request title shall be the first line of `.private/COMMIT_MESSAGE`; the body shall be `.private/PR_BODY.md`; the merge subject shall be `Merge pull request from <owner>/<branch>` and the merge body the title.
 - **F4** Steps, in order:
-  1. **commit**: done when the listed files have no difference from `HEAD`, nothing is staged and the branch has commits not in the base; otherwise `git add` each listed file, then `git commit -s -F .private/COMMIT_MESSAGE`; checked: a new `HEAD`, the listed files clean.
+  1. **commit**: done when the selected files have no difference from `HEAD`, nothing is staged and the branch has commits not in the base; otherwise `git add -- <selected files>`, then `git commit -s -F .private/COMMIT_MESSAGE`; checked: a new `HEAD`, the selected files clean.
   2. **push**: done when the remote branch is at `HEAD`; otherwise `git push -u <remote> <branch>`; checked: `git ls-remote` gives `HEAD`.
   3. **pull request**: done when a pull request from the branch exists; otherwise `gh pr create`; checked: its head commit is `HEAD`.
   4. **checks**: wait until checks are registered (up to 60 seconds), then wait for them to finish; checked: all passed. No check after 60 seconds stops the command.
@@ -120,6 +121,8 @@ Each scenario becomes a test, against real git repositories with a bare remote a
 - A state file: the state is read from git and GitHub at each run, so a manual action between two runs cannot make it lie.
 
 ## Decisions taken
+
+- Paths and `--modified-only`, `--except` added on 2026-11-30 after the first live run: listing twenty files by hand was the friction; no path at all stays an error, so a forgotten file is never committed without being asked for.
 
 - Subcommands of `ai-rules` rather than scripts in the skill folders (2026-11-30): the skills exist only through `ai-rules install`, so the command is present wherever the skill is, including for Codex; the CLI brings completion, logging and the global options of `rules/cli.md`; the guard can match a fixed program name.
 - One confirmation after the summary rather than one per publishing step (2026-11-30): the summary is where a wrong commit or version is caught; repeated questions get approved without being read.

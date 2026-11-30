@@ -23,6 +23,7 @@ from ai_rules.forge import (
     remote_ref_sha,
     run,
     staged_paths,
+    status_entries,
 )
 from ai_rules.workflow import PreconditionFailed, Step, StepFailed
 
@@ -97,8 +98,37 @@ class _State:
         )
 
 
-def finish_preconditions(ctx: RepoContext, branch: str | None, files: list[str]) -> FinishPlan:
-    """Check F1 and F2 and return the plan; *files* are relative to the repository top."""
+UNTRACKED = "??"
+
+
+def _under(path: str, directory: str) -> bool:
+    directory = directory.rstrip("/")
+    return directory in (".", "") or path == directory or path.startswith(directory + "/")
+
+
+def select_files(
+    ctx: RepoContext, paths: tuple[str, ...], *, modified_only: bool = False, excluded: tuple[str, ...] = ()
+) -> tuple[str, ...]:
+    """F1b: the changed files under *paths*, minus new files (*modified_only*) and anything under *excluded*.
+
+    All paths are relative to the repository top; ignored files are never selected.
+    """
+    return tuple(sorted({
+        path
+        for code, path in status_entries(ctx, paths)
+        if not (modified_only and code == UNTRACKED) and not any(_under(path, skip) for skip in excluded)
+    }))
+
+
+def finish_preconditions(
+    ctx: RepoContext,
+    branch: str | None,
+    paths: list[str],
+    *,
+    modified_only: bool = False,
+    excluded: tuple[str, ...] = (),
+) -> FinishPlan:
+    """Check F1, F1b and F2 and return the plan; *paths* are relative to the repository top."""
     current = current_branch(ctx)
     branch = branch or current
     if not branch:
@@ -107,7 +137,8 @@ def finish_preconditions(ctx: RepoContext, branch: str | None, files: list[str])
         raise PreconditionFailed(f"{branch} is the base branch: check out the feature branch or pass --branch")
     title = _read_message(ctx, COMMIT_MESSAGE).strip().splitlines()[0].strip()
     _read_message(ctx, PR_BODY)
-    plan = FinishPlan(branch=branch, files=tuple(files), title=title, owner=ctx.owner_repo.split("/")[0])
+    files = select_files(ctx, tuple(paths), modified_only=modified_only, excluded=excluded)
+    plan = FinishPlan(branch=branch, files=files, title=title, owner=ctx.owner_repo.split("/")[0])
 
     state = _State(ctx, plan)
     if state.merged() is not None:
@@ -116,14 +147,15 @@ def finish_preconditions(ctx: RepoContext, branch: str | None, files: list[str])
         raise PreconditionFailed(f"check out {branch} first (current branch: {current or 'detached HEAD'})")
     outside = [path for path in staged_paths(ctx) if path not in plan.files]
     if outside:
-        raise PreconditionFailed(f"staged files not listed: {', '.join(outside)}: list them or unstage them")
+        raise PreconditionFailed(f"staged files not selected: {', '.join(outside)}: select them or unstage them")
     if not state.committed():
-        if not plan.files:
-            raise PreconditionFailed("no file listed and nothing committed on the branch yet")
-        changed = set(changed_paths(ctx, plan.files))
-        unchanged = [path for path in plan.files if path not in changed]
+        if not paths:
+            raise PreconditionFailed("no file or directory given and nothing committed on the branch yet")
+        unchanged = [path for path in paths if not status_entries(ctx, (path,))]
         if unchanged:
-            raise PreconditionFailed(f"listed files without changes: {', '.join(unchanged)}")
+            raise PreconditionFailed(f"paths without changes: {', '.join(unchanged)}")
+        if not plan.files:
+            raise PreconditionFailed("no file selected: check --except and --modified-only")
     return plan
 
 
@@ -133,7 +165,7 @@ def finish_summary(ctx: RepoContext, plan: FinishPlan) -> list[str]:
         f"repository: {ctx.owner_repo} (remote {ctx.remote})",
         f"branch: {plan.branch} -> {ctx.base}",
         f"head: {state.local_head() or state.remote_head() or '(deleted)'}",
-        f"files: {', '.join(plan.files) or '(already committed)'}",
+        *(["files:", *(f"  {path}" for path in plan.files)] if plan.files else ["files: (already committed)"]),
         f"title: {plan.title}",
     ]
 
@@ -170,7 +202,7 @@ def finish_steps(
 
     # commit
     def commit_commands() -> list[list[str]]:
-        return [["git", "add", "--", path] for path in plan.files] + [["git", "commit", "-s", "-F", COMMIT_MESSAGE]]
+        return [["git", "add", "--", *plan.files], ["git", "commit", "-s", "-F", COMMIT_MESSAGE]]
 
     def commit_run() -> None:
         before["head"] = state.local_head()

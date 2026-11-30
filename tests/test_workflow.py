@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import io
+import time
+
 import pytest
 
 from ai_rules.workflow import (
@@ -10,9 +13,12 @@ from ai_rules.workflow import (
     EXIT_PRECONDITION,
     EXIT_STEP_FAILED,
     Cancelled,
+    SPINNER_FRAMES,
+    PlainReporter,
     PreconditionFailed,
     Step,
     StepFailed,
+    TerminalReporter,
     confirm,
     run_steps,
 )
@@ -123,3 +129,119 @@ def test_confirm_with_yes_asks_nothing() -> None:
         raise AssertionError("asked")
 
     confirm(assume_yes=True, stdin_is_tty=False, read=read)
+
+
+# --- progress display ---
+
+
+class Events:
+    """A reporter that records the events it receives."""
+
+    def __init__(self) -> None:
+        self.events: list[tuple[str, ...]] = []
+
+    def start(self, name: str) -> None:
+        self.events.append(("start", name))
+
+    def update(self, name: str, detail: str) -> None:
+        self.events.append(("update", name, detail))
+
+    def done(self, name: str) -> None:
+        self.events.append(("done", name))
+
+    def ok(self, name: str) -> None:
+        self.events.append(("ok", name))
+
+    def failed(self, name: str, message: str) -> None:
+        self.events.append(("failed", name, message))
+
+    def would_run(self, name: str, command: str) -> None:
+        self.events.append(("would_run", name, command))
+
+
+def test_run_steps_reports_start_before_running_and_the_outcome_after() -> None:
+    rec, events = Recorder(), Events()
+
+    with pytest.raises(StepFailed):
+        run_steps([rec.step("commit", done=True), rec.step("push"), rec.step("merge", check_fails=True)],
+                  dry_run=False, reporter=events)
+
+    assert events.events == [
+        ("done", "commit"),
+        ("start", "push"), ("ok", "push"),
+        ("start", "merge"), ("failed", "merge", "merge: unexpected result"),
+    ]
+
+
+def test_plain_reporter_writes_one_line_per_outcome_and_only_changed_updates() -> None:
+    lines: list[str] = []
+    reporter = PlainReporter(lines.append)
+
+    reporter.start("checks")
+    reporter.update("checks", "1 pending")
+    reporter.update("checks", "1 pending")
+    reporter.update("checks", "1 passed")
+    reporter.ok("checks")
+    reporter.done("commit")
+    reporter.failed("merge", "boom")
+
+    assert lines == ["checks: 1 pending", "checks: 1 passed", "checks: ok", "commit: done", "merge: failed"]
+
+
+def test_terminal_reporter_rewrites_the_running_line_with_a_coloured_status() -> None:
+    out = io.StringIO()
+    logged: list[str] = []
+    reporter = TerminalReporter(out, color=True, animate=False, log=logged.append)
+
+    reporter.start("push")
+    reporter.ok("push")
+
+    text = out.getvalue()
+    assert text.startswith(f"\r\x1b[2K\x1b[33m{SPINNER_FRAMES[0]}\x1b[0m push…")
+    assert "\r\x1b[2K" in text
+    assert "\x1b[32m✓\x1b[0m push \x1b[32mok\x1b[0m\n" in text
+    assert logged == ["push: ok"]
+
+
+def test_terminal_reporter_without_color_has_no_escape_code_but_the_line_reset() -> None:
+    out = io.StringIO()
+    reporter = TerminalReporter(out, color=False, animate=False, log=lambda line: None)
+
+    reporter.start("checks")
+    reporter.update("checks", "2 pending (5 s)")
+    reporter.failed("checks", "red")
+    reporter.done("commit")
+
+    text = out.getvalue().replace("\r\x1b[2K", "")
+    assert "\x1b[" not in text
+    assert "checks… 2 pending (5 s)" in text
+    assert "✗ checks failed\n" in text
+    assert "· commit done\n" in text
+
+
+def test_terminal_reporter_animates_the_spinner_until_the_step_ends() -> None:
+    out = io.StringIO()
+    reporter = TerminalReporter(out, color=False, animate=True, log=lambda line: None, interval=0.01)
+
+    reporter.start("push")
+    time.sleep(0.1)
+    reporter.ok("push")
+    after = out.getvalue()
+    time.sleep(0.05)
+
+    assert SPINNER_FRAMES[1] in after
+    assert out.getvalue() == after
+
+
+def test_run_steps_reports_an_interruption_as_a_failure_and_reraises_it() -> None:
+    events = Events()
+
+    def interrupt() -> None:
+        raise KeyboardInterrupt
+
+    step = Step(name="checks", is_done=lambda: False, commands=lambda: [], run=interrupt, check=lambda: None)
+
+    with pytest.raises(KeyboardInterrupt):
+        run_steps([step], dry_run=False, reporter=events)
+
+    assert events.events == [("start", "checks"), ("failed", "checks", "interrupted")]

@@ -7,6 +7,7 @@ the first one stopped.
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -310,6 +311,33 @@ def finish_steps(
              lambda: [["git", "branch", "-d", branch], ["git", "push", remote, "--delete", branch]], delete_run,
              delete_check),
     ]
+
+
+def finish_resume_command(
+    ctx: RepoContext,
+    plan: FinishPlan,
+    *,
+    paths: list[str],
+    modified_only: bool,
+    excluded: list[str],
+    base: str | None,
+    remote: str | None,
+) -> str:
+    """The command that resumes this run: the selection only while the commit is not made yet.
+
+    *paths*, *excluded*, *base* and *remote* are the values the user typed.
+    """
+    state = _State(ctx, plan)
+    words = ["ai-rules", "finish"]
+    if not state.committed() and state.merged() is None:
+        words += paths
+        words += ["--modified-only"] if modified_only else []
+        for path in excluded:
+            words += ["--except", path]
+    words += ["--branch", plan.branch]
+    words += ["--base", base] if base else []
+    words += ["--remote", remote] if remote else []
+    return shlex.join(words)
 
 
 def finish_report(ctx: RepoContext, plan: FinishPlan) -> list[str]:

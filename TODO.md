@@ -138,7 +138,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] `ai-rules finish` path selection: directories, `--modified-only`, `--except` (repeatable)
 - [x] `ai-rules finish` fewer YubiKey touches: dropped, `ControlMaster` for `github.com` in the user's `~/.ssh/config` leaves one touch (the signature)
 - [x] Guard: `--help` and `--dry-run` of `finish` and `release` allowed to the agent
-- [ ] `ai-rules finish`: print the exact command that resumes after a failure
+- [x] `ai-rules finish`: print the exact command that resumes after a failure
 - [ ] Step progress: running indicator, status in colour, checks count and elapsed time
 - [ ] `ai-rules release X.Y.Z`: CI on the merge commit, tag on that exact commit, remote tag checked through the API, GitHub release
 - [ ] `ai-rules-finishing-a-branch` and `ai-rules-releasing` give the commands, the manual block as the fallback

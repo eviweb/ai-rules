@@ -135,6 +135,8 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [ ] R5b `session-start` bootstrap (0.10.x or 0.11.0), after a period of use of 0.9.0: note missed skills in `.private/`, optionally a script counting skill invocations in the Claude Code transcripts
 ### Finish and release commands (0.11.0, spec `docs/specs/0002-finish-and-release-commands.md`)
 - [x] `ai-rules finish`: checked, resumable steps from commit to branch deletion; guard denies it and `release` to the agent
+- [x] `ai-rules finish` path selection: directories, `--modified-only`, `--except` (repeatable)
+- [ ] `ai-rules finish` fewer YubiKey touches: remote state through the GitHub API, remote branch deleted through the API, one shared SSH connection per run (on hold: the user first tries `ControlMaster` for `github.com` in `~/.ssh/config`)
 - [ ] `ai-rules release X.Y.Z`: CI on the merge commit, tag on that exact commit, remote tag checked through the API, GitHub release
 - [ ] `ai-rules-finishing-a-branch` and `ai-rules-releasing` give the commands, the manual block as the fallback
 ### R6 — Cross-agent parity (0.11.0, breaking)

@@ -179,7 +179,10 @@ ai-rules --install-completion
 
 # Finish a branch (in any GitHub project, run by you, never by the agent)
 ai-rules finish src/app.py tests/test_app.py
-ai-rules finish --dry-run src/app.py
+ai-rules finish .                                  # every change under the current directory
+ai-rules finish . --except docs/draft.md --except scratch/
+ai-rules finish src --modified-only                # tracked files only, no new file
+ai-rules finish --dry-run .
 ```
 
 Completion covers commands and options, and the `agent` argument of `install`, `remove`, `update`, `status`, `generate`, `verify` and `skills status` (keys read from `agents.toml`, with the agent's display name as help in zsh and fish). Paths such as `--log-dir` are completed by the shell. Completion stays silent when `agents.toml` cannot be found. `--install-completion` also edits your shell startup file (with a dotfiles-managed `.bashrc` that means an uncommitted change in your dotfiles); to avoid that, write the script yourself, for bash `ai-rules --show-completion bash > ~/.local/share/bash-completion/completions/ai-rules` (loaded on demand by the `bash-completion` package).
@@ -232,12 +235,13 @@ It never allows anything, so it can only make the rules stricter. It needs `pyth
 
 ### Finishing a branch
 
-`ai-rules finish [FILES]...` replaces the command block that `ai-rules-finishing-a-branch` used to give: it runs in the project you are in (any GitHub repository), not in this one. The agent writes `.private/COMMIT_MESSAGE` and `.private/PR_BODY.md`; you run the command.
+`ai-rules finish [PATHS]...` replaces the command block that `ai-rules-finishing-a-branch` used to give: it runs in the project you are in (any GitHub repository), not in this one. The agent writes `.private/COMMIT_MESSAGE` and `.private/PR_BODY.md`; you run the command.
 
-1. Checks before changing anything: `gh` installed and authenticated, the branch is not the base, both message files are not empty, no staged file outside the list, each listed file changed (files are relative to the current directory).
-2. Prints a summary (repository, branch and base, head commit, files, title: the first line of the commit message) and asks `Continue? [y/N]` once; `--yes` skips the question, and without a terminal the command stops unless `--yes` is given.
-3. Runs seven steps, each checked against git or GitHub afterwards: `git add` of each file and `git commit -s -F .private/COMMIT_MESSAGE`; `git push -u`; `gh pr create`; wait for the checks (up to 60 seconds for them to appear, then until they finish); `gh pr merge --merge` with the subject `Merge pull request from <owner>/<branch>`; `git checkout` and `git pull --ff-only` of the base, which must then equal the remote base and contain the merge commit; `git branch -d` and `git push --delete` of the branch.
-4. A step whose result is already there reports `done`, so after a failure (push refused, red check, network) you fix the cause and run the same command again.
+1. Selects the files: a path given as a file stands for itself, a directory (`.` included) for every modified, new, deleted or untracked file under it, never an ignored one (so never `.private/`); `--modified-only` keeps only the files git already tracks, `--except <path>` (repeatable, file or directory) leaves files out. Paths are relative to the current directory; no path at all is an error, so nothing is committed without being named.
+2. Checks before changing anything: `gh` installed and authenticated, the branch is not the base, both message files are not empty, no staged file outside the selection, each given path holds a change, the selection is not empty.
+3. Prints a summary (repository, branch and base, head commit, the selected files one per line, title: the first line of the commit message) and asks `Continue? [y/N]` once; `--yes` skips the question, and without a terminal the command stops unless `--yes` is given.
+4. Runs seven steps, each checked against git or GitHub afterwards: `git add -- <selected files>` and `git commit -s -F .private/COMMIT_MESSAGE`; `git push -u`; `gh pr create`; wait for the checks (up to 60 seconds for them to appear, then until they finish); `gh pr merge --merge` with the subject `Merge pull request from <owner>/<branch>`; `git checkout` and `git pull --ff-only` of the base, which must then equal the remote base and contain the merge commit; `git branch -d` and `git push --delete` of the branch.
+5. A step whose result is already there reports `done`, so after a failure (push refused, red check, network) you fix the cause and run the same command again.
 
 It never forces anything (no `--force`, no `branch -D`). Options: `--branch` (default: the current branch, needed to resume from the base), `--base` (default: the GitHub default branch), `--remote` (default: the upstream, or the only remote), `--dry-run` (checks, then lists the steps and their commands). Exit codes: 0 done, 1 a step failed (rerun to resume), 2 usage or precondition error, 3 cancelled, 130 interrupted with Ctrl-C (rerun to resume). The pre-tool guard denies `ai-rules finish` and `ai-rules release` to the agent. Specification: `docs/specs/0002-finish-and-release-commands.md`.
 

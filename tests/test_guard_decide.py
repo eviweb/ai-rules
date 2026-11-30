@@ -329,3 +329,38 @@ def test_decide_gives_no_rerun_hint_for_a_single_command(repo: Path) -> None:
 
 def test_decide_gives_no_rerun_hint_for_an_ask(repo: Path) -> None:
     assert SEPARATE_CALL_HINT not in decide("ls; git push --force-with-lease", repo).reason
+
+
+# --- ai-rules finish and release (spec 0002, G1) ---
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ai-rules finish src/a.py",
+        "ai-rules release 1.0.0",
+        "ai-rules --no-log finish --yes a.py",
+        "ai-rules --log-dir /tmp/x release 1.0.0",
+        "~/bin/ai-rules finish a.py",
+        "/home/u/bin/ai-rules release 1.0.0",
+        "uv run ai-rules finish a.py",
+        "uv run --project ../ai-rules ai-rules release 1.0.0",
+        "uvx ai-rules finish",
+        "bash -c 'ai-rules finish a.py'",
+        "cd x && ai-rules release 1.0.0",
+    ],
+)
+def test_decide_denies_ai_rules_finish_and_release(command: str, repo: Path) -> None:
+    decision = decide(command, repo)
+
+    assert decision.action == "deny"
+    assert "the user runs them" in decision.reason
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["ai-rules status", "ai-rules update claude", "ai-rules --log-dir finish status", "uv run ai-rules verify",
+     "uv run pytest", "echo ai-rules finish"],
+)
+def test_decide_lets_other_ai_rules_commands_through(command: str, repo: Path) -> None:
+    assert decide(command, repo) == NO_DECISION

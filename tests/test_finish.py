@@ -1,0 +1,302 @@
+"""ai-rules finish: preconditions and steps (spec 0002, F1-F5, C5-C7)."""
+
+from __future__ import annotations
+
+import pytest
+
+from ai_rules.finish import FinishPlan, finish_preconditions, finish_report, finish_steps
+from ai_rules.forge import RepoContext, resolve_context
+from ai_rules.workflow import PreconditionFailed, StepFailed, run_steps
+from tests.forge_fixtures import Project
+
+TITLE = "feat: add greeting"
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+    def time(self) -> float:
+        return self.now
+
+
+def prepare(project: Project, branch: str = "feat/x") -> None:
+    """A feature branch with one modified and one new file, and both message files."""
+    project.git("checkout", "-q", "-b", branch)
+    (project.path / "README.md").write_text("# Project\n\nHello.\n")
+    (project.path / "greet.py").write_text("print('hello')\n")
+    private = project.path / ".private"
+    private.mkdir(exist_ok=True)
+    (private / "COMMIT_MESSAGE").write_text(f"{TITLE}\n\n- README and greet.py\n")
+    (private / "PR_BODY.md").write_text("## Summary\nGreeting.\n")
+
+
+def context(project: Project, branch: str | None = None) -> RepoContext:
+    return resolve_context(project.path, remote=None, base=None, branch=branch)
+
+
+def plan_for(project: Project, files: list[str], branch: str | None = None) -> tuple[RepoContext, FinishPlan]:
+    ctx = context(project, branch)
+    return ctx, finish_preconditions(ctx, branch, files)
+
+
+def finish(project: Project, files: list[str], branch: str | None = None,
+           clock: FakeClock | None = None, steps_slice: slice = slice(None)) -> list[str]:
+    ctx, plan = plan_for(project, files, branch)
+    clock = clock or FakeClock()
+    lines: list[str] = []
+    steps = finish_steps(ctx, plan, poll_interval=5, registration_timeout=60, sleep=clock.sleep, clock=clock.time)
+    run_steps(steps[steps_slice], dry_run=False, echo=lines.append)
+    return lines
+
+
+def branch_exists(project: Project, branch: str) -> bool:
+    return bool(project.git("branch", "--list", branch).strip())
+
+
+# --- end to end ---
+
+
+def test_finish_commits_pushes_merges_updates_the_base_and_deletes_the_branch(project: Project) -> None:
+    prepare(project)
+
+    finish(project, ["README.md", "greet.py"])
+
+    merge = project.remote_sha("refs/heads/main")
+    parents = project.git("rev-list", "--parents", "-n", "1", merge).split()
+    message = project.git("log", "-1", "--format=%B", merge)
+    assert len(parents) == 3
+    assert message.startswith(f"Merge pull request from acme/feat/x\n\n{TITLE}")
+    assert project.git("branch", "--show-current").strip() == "main"
+    assert project.head() == merge
+    assert not branch_exists(project, "feat/x")
+    assert project.remote_sha("refs/heads/feat/x") is None
+    pr = project.state()["prs"][0]
+    assert (pr["title"], pr["body"], pr["state"]) == (TITLE, "## Summary\nGreeting.\n", "MERGED")
+    assert "Signed-off-by: Test <test@example.org>" in project.git("log", "-1", "--format=%B", parents[2])
+
+
+def test_finish_never_passes_force_or_capital_d(project: Project) -> None:
+    prepare(project)
+
+    finish(project, ["README.md", "greet.py"])
+
+    calls = project.git_calls() + project.gh_calls()
+    forbidden = {"--force", "-f", "-D", "--force-with-lease", "--admin"}
+    assert not [call for call in calls if forbidden & set(call)]
+    assert ["add", "--", "README.md"] in calls
+    assert ["commit", "-s", "-F", ".private/COMMIT_MESSAGE"] in calls
+
+
+def test_finish_report_gives_the_pull_request_url_and_the_merge_commit(project: Project) -> None:
+    prepare(project)
+    finish(project, ["README.md", "greet.py"])
+    ctx, plan = plan_for(project, [], branch="feat/x")
+
+    report = finish_report(ctx, plan)
+
+    assert report == [
+        "pull request: https://github.com/acme/project/pull/1",
+        f"merge commit: {project.remote_sha('refs/heads/main')}",
+    ]
+
+
+# --- preconditions (F1, F2) ---
+
+
+def test_finish_preconditions_reject_the_base_branch(project: Project) -> None:
+    prepare(project)
+    project.git("checkout", "-q", "main")
+
+    with pytest.raises(PreconditionFailed, match="base"):
+        plan_for(project, ["README.md"])
+
+
+def test_finish_preconditions_reject_an_empty_commit_message(project: Project) -> None:
+    prepare(project)
+    (project.path / ".private" / "COMMIT_MESSAGE").write_text("\n")
+
+    with pytest.raises(PreconditionFailed, match="COMMIT_MESSAGE"):
+        plan_for(project, ["README.md"])
+
+
+def test_finish_preconditions_reject_a_missing_pr_body(project: Project) -> None:
+    prepare(project)
+    (project.path / ".private" / "PR_BODY.md").unlink()
+
+    with pytest.raises(PreconditionFailed, match="PR_BODY.md"):
+        plan_for(project, ["README.md"])
+
+
+def test_finish_preconditions_reject_staged_files_outside_the_list(project: Project) -> None:
+    prepare(project)
+    project.git("add", "greet.py")
+
+    with pytest.raises(PreconditionFailed, match="greet.py"):
+        plan_for(project, ["README.md"])
+
+
+def test_finish_preconditions_reject_an_unchanged_listed_file(project: Project) -> None:
+    prepare(project)
+
+    with pytest.raises(PreconditionFailed, match=".gitignore"):
+        plan_for(project, ["README.md", ".gitignore"])
+
+
+def test_finish_preconditions_require_a_file_when_there_is_nothing_committed(project: Project) -> None:
+    prepare(project)
+
+    with pytest.raises(PreconditionFailed, match="no file"):
+        plan_for(project, [])
+
+
+def test_finish_takes_the_title_from_the_first_line_of_the_commit_message(project: Project) -> None:
+    prepare(project)
+
+    _, plan = plan_for(project, ["README.md"])
+
+    assert (plan.branch, plan.title, plan.files) == ("feat/x", TITLE, ("README.md",))
+
+
+# --- resuming (C5, C6) ---
+
+
+def test_finish_push_failure_stops_and_rerun_resumes_at_push(project: Project) -> None:
+    prepare(project)
+    hook = project.remote / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho refused >&2\nexit 1\n")
+    hook.chmod(0o755)
+    project.git("--git-dir", str(project.remote), "config", "core.hooksPath", str(hook.parent))
+
+    with pytest.raises(StepFailed, match="push"):
+        finish(project, ["README.md", "greet.py"])
+    hook.unlink()
+    lines = finish(project, ["README.md", "greet.py"])
+
+    assert lines[0] == "commit: done"
+    assert project.state()["prs"][0]["state"] == "MERGED"
+
+
+def test_finish_commit_step_is_done_after_a_hook_rewrote_the_message(project: Project) -> None:
+    prepare(project)
+    finish(project, ["README.md", "greet.py"], steps_slice=slice(0, 1))
+    project.git("commit", "-q", "--amend", "-m", "feat: ✨ add greeting")
+
+    lines = finish(project, ["README.md", "greet.py"], steps_slice=slice(0, 1))
+
+    assert lines == ["commit: done"]
+
+
+def test_finish_rerun_after_merge_resumes_at_update_base(project: Project) -> None:
+    prepare(project)
+    finish(project, ["README.md", "greet.py"], steps_slice=slice(0, 5))
+
+    lines = finish(project, ["README.md", "greet.py"])
+
+    assert lines == ["commit: done", "push: done", "pull request: done", "checks: done", "merge: done",
+                     "update base: ok", "delete branch: ok"]
+    assert project.git("branch", "--show-current").strip() == "main"
+
+
+def test_finish_rerun_from_the_base_with_the_branch_option(project: Project) -> None:
+    prepare(project)
+    finish(project, ["README.md", "greet.py"], steps_slice=slice(0, 6))
+    assert project.git("branch", "--show-current").strip() == "main"
+
+    lines = finish(project, [], branch="feat/x")
+
+    assert lines[:6] == ["commit: done", "push: done", "pull request: done", "checks: done", "merge: done",
+                         "update base: done"]
+    assert not branch_exists(project, "feat/x")
+
+
+def test_finish_with_a_reused_branch_name_opens_a_new_pull_request(project: Project) -> None:
+    project.commit_on_branch("feat/x", "old.txt", "old\n")
+    old = project.open_pull_request("feat/x")
+    project.gh("pr", "merge", str(old), "--merge", "--subject", "s", "--body", "b")
+    (project.path / ".private").mkdir()
+    (project.path / ".private" / "COMMIT_MESSAGE").write_text(f"{TITLE}\n")
+    (project.path / ".private" / "PR_BODY.md").write_text("Body\n")
+    (project.path / "greet.py").write_text("print('hello')\n")
+
+    finish(project, ["greet.py"])
+
+    assert [pr["state"] for pr in project.state()["prs"]] == ["MERGED", "MERGED"]
+    assert "greet.py" in project.git("ls-tree", "--name-only", "HEAD")
+
+
+# --- checks (F4.4) ---
+
+
+def test_finish_checks_fail_stops_before_merge(project: Project) -> None:
+    prepare(project)
+    project.set_state(default_checks=[["PENDING"], ["SUCCESS", "FAILURE"]])
+
+    with pytest.raises(StepFailed, match="FAILURE"):
+        finish(project, ["README.md", "greet.py"])
+
+    assert project.state()["prs"][0]["state"] == "OPEN"
+
+
+def test_finish_waits_for_checks_to_register_and_complete(project: Project) -> None:
+    prepare(project)
+    project.set_state(default_checks=[[], [], ["PENDING"], ["SUCCESS", "SKIPPED"]])
+
+    finish(project, ["README.md", "greet.py"])
+
+    assert project.state()["prs"][0]["state"] == "MERGED"
+
+
+def test_finish_no_check_registered_stops_after_the_timeout(project: Project) -> None:
+    prepare(project)
+    project.set_state(default_checks=[[]])
+    clock = FakeClock()
+
+    with pytest.raises(StepFailed, match="no check"):
+        finish(project, ["README.md", "greet.py"], clock=clock)
+
+    assert 60 <= clock.now <= 65
+
+
+# --- base and branch (F4.6, F4.7) ---
+
+
+def test_finish_update_base_fails_when_head_is_not_the_remote_base(project: Project) -> None:
+    prepare(project)
+    ctx, plan = plan_for(project, ["README.md", "greet.py"])
+    steps = finish_steps(ctx, plan, poll_interval=5, registration_timeout=60, sleep=lambda s: None,
+                         clock=lambda: 0.0)
+    run_steps(steps[:5], dry_run=False, echo=lambda line: None)
+    project.git("checkout", "-q", "main")
+
+    with pytest.raises(StepFailed, match="update base"):
+        steps[5].check()
+
+
+def test_finish_remote_branch_already_deleted_by_github_is_done(project: Project) -> None:
+    prepare(project)
+    project.set_state(auto_delete_head_branch=True)
+
+    finish(project, ["README.md", "greet.py"])
+
+    calls = project.git_calls()
+    assert not [call for call in calls if "--delete" in call]
+    assert not branch_exists(project, "feat/x")
+
+
+def test_finish_dry_run_lists_commands_and_changes_nothing(project: Project) -> None:
+    prepare(project)
+    ctx, plan = plan_for(project, ["README.md", "greet.py"])
+    lines: list[str] = []
+    steps = finish_steps(ctx, plan, poll_interval=5, registration_timeout=60, sleep=lambda s: None,
+                         clock=lambda: 0.0)
+
+    run_steps(steps, dry_run=True, echo=lines.append)
+
+    assert "commit: would run: git commit -s -F .private/COMMIT_MESSAGE" in lines
+    assert "push: would run: git push -u github feat/x" in lines
+    assert project.state().get("prs", []) == []
+    assert project.remote_sha("refs/heads/feat/x") is None

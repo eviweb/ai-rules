@@ -6,15 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-30
+
+Roadmap R5a: safety hook. A `PreToolUse` guard for Claude Code blocks the destructive commands the permission rules miss and holds the agent to the commit workflow; `ai-rules` now prunes the links it no longer declares; `rules/docs.md` is 2.8 KB lighter. Run `ai-rules update` after upgrading to link and register the guard.
+
 ### Changed
 
 - `rules/docs.md` keeps only the duties that apply while working (docs updated in the same commit, `TODO.md` kept current, version read from `VERSION`): 4.8 KB to 2.0 KB, about 1k tokens less each time `VERSION`, `README.md`, `CHANGELOG.md`, `TODO.md` or `docs/**` is read. The project-setup part (required files, `TODO.md` structure, `.private/` and `.gitignore`, community files, first commit) stays in `ai-rules-starting-a-project`, which carried it already; a test checks that every paragraph of the rule is still in the skill and caps the rule at 2 KiB
-- Pre-tool guard: when it denies a call that holds several commands, the reason now tells the agent to run the other commands in a separate call. Claude Code takes one decision per tool call, so a deny blocks the harmless commands of the same call too (seen in the first live test, where an `ls` was lost)
 
 ### Added
 
 - Stale links: `ai-rules status` reports a symlink into the repository that `agents.toml` no longer declares (in the install directory or one of its direct sub-directories, such as `hooks/`), and `install`, `update` and `remove` unlink it and restore a backed-up file of the same name. A link renamed or dropped in a later version no longer stays behind, still active; links pointing elsewhere, linked directories and skill directories are left alone
-- Pre-tool guard for Claude Code (`hooks/pre-tool-guard.py`, `PreToolUse` hook on `Bash`, spec `docs/specs/0001-pre-tool-guard.md`): denies a recursive `rm`, `sudo` and `doas` (also inside `bash -c`), a force-push, `git reset --hard`, `git clean`, `git checkout --` and forced branch deletion in the forms the permission rules miss (`bash -c`, `sh -c`, `eval`, `/bin/rm`, `git -C … push --force`, `+refspec`); asks for `find -delete`, `shred`, `--force-with-lease` and inline code with deletion or process primitives; lets the agent commit only with `git commit -s -F .private/COMMIT_MESSAGE`, a non-empty message and no `git -c` setting that skips the commit hooks, signature or identity. It never allows anything; Python standard library, about 20 ms per command; if it fails, the permission rules still apply. `ai-rules status` shows its link, registration and `python3`
+- Pre-tool guard for Claude Code (`hooks/pre-tool-guard.py`, `PreToolUse` hook on `Bash`, spec `docs/specs/0001-pre-tool-guard.md`): denies a recursive `rm`, `sudo` and `doas` (also inside `bash -c`), a force-push, `git reset --hard`, `git clean`, `git checkout --` and forced branch deletion in the forms the permission rules miss (`bash -c`, `sh -c`, `eval`, `/bin/rm`, `git -C … push --force`, `+refspec`); asks for `find -delete`, `shred`, `--force-with-lease` and inline code with deletion or process primitives; lets the agent commit only with `git commit -s -F .private/COMMIT_MESSAGE`, a non-empty message and no `git -c` setting that skips the commit hooks, signature or identity. A deny of a call holding several commands tells the agent to run the others in a separate call (Claude Code takes one decision per tool call). It never allows anything; Python standard library, about 20 ms per command; if it fails, the permission rules still apply. `ai-rules status` shows its link, registration and `python3`
 
 ### Fixed
 

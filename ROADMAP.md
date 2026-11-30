@@ -235,13 +235,13 @@ Explicitly **not** adopted (or deferred):
 
 ---
 
-### Phase 5 — Hooks: bootstrap and enforcement (0.10.0)
+### Phase 5 — Hooks: bootstrap and enforcement (part A in 0.10.0)
 
 **Goal:** guarantee activation and back critical rules with code. Split on 2026-11-26: part A (the guard) is preventive and ships first; part B (the bootstrap) waits for usage data of the 0.9.0 skills.
 
 - [x] **Part A** `hooks/pre-tool-guard.py` (`PreToolUse` on `Bash`), spec `docs/specs/0001-pre-tool-guard.md`. Claude Code already applies deny rules to every subcommand (`&&`, `;`, pipes, subshells) and strips `xargs` or `timeout`, so the guard only covers the forms the rules miss: `bash -c`/`sh -c`/`eval`, a program given by path, git global options, `+refspec`, deletion without `rm`, inline code with deletion primitives; `git commit` by the agent only as `git commit -s -F .private/COMMIT_MESSAGE`. Python standard library rather than bash (quote handling), tested with pytest rather than bats; latency p95 20 ms against a 50 ms budget, measured by a test
 - [x] Deploy hooks through the Phase 1 settings merge: the owned key is `hooks.PreToolUse` (a list merged entry by entry); owning `hooks` would have replaced the user's hooks
-- [ ] **Part B** `hooks/session-start`: inject `using-ai-rules` as additional context, matcher `startup|clear|compact`, emitting only the JSON field the current agent consumes. Sized from observed skill misses (transcripts record each skill invocation); `CLAUDE.md`, re-read after compaction, may make it unnecessary for Claude Code
+- [ ] **Part B** (not in 0.10.0: a 0.10.x release or folded into 0.11.0, decided on the usage data) `hooks/session-start`: inject `using-ai-rules` as additional context, matcher `startup|clear|compact`, emitting only the JSON field the current agent consumes. Sized from observed skill misses (transcripts record each skill invocation); `CLAUDE.md`, re-read after compaction, may make it unnecessary for Claude Code
 
 **Acceptance:** after `/compact`, the bootstrap is present again (part B); the documented bypass variants of `rm -rf` are blocked (part A, tested); no false positive on the 3 reference tasks.
 
@@ -342,7 +342,7 @@ Explicitly **not** adopted (or deferred):
 | 0.7.0 | Phase 2 — skills infrastructure, transition skills | No |
 | 0.8.0 | Phase 3 — core + scoped rules, size budgets | Yes (layout change) |
 | 0.9.0 | Phase 4 — process skills | No |
-| 0.10.0 | Phase 5 — hooks | No |
+| 0.10.0 | Phase 5 part A — pre-tool guard (part B pending usage data) | No |
 | 0.11.0 | Phase 6 — cross-agent parity | Yes (gemini agent replaced by antigravity; migration automatic) |
 | 1.0.0 | Phase 7 gate passed, docs complete | — |
 

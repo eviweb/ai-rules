@@ -160,3 +160,9 @@ def test_the_development_entry_point_registers_the_completion_for_ai_rules() -> 
 
     assert result.returncode == 0
     assert result.stdout.strip().endswith("ai-rules")
+
+
+def test_completion_lists_finish_options(home: Path) -> None:
+    result = complete("ai-rules finish --", env_home=home)
+
+    assert set(result.stdout.split()) >= {"--branch", "--base", "--remote", "--yes", "--dry-run"}

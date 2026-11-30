@@ -130,6 +130,8 @@ Commands:
   generate  Generate flat rule files for agents without native import support.
   verify    Verify flat rule files are in sync with current rules.
   skills    Inspect and verify the skills shipped by this repository.
+  finish    Commit, push, open the pull request, wait for checks, merge,
+            update the base and delete the branch.
 ```
 
 ### Examples
@@ -174,6 +176,10 @@ ai-rules verify
 
 # Shell completion (bash/zsh/fish)
 ai-rules --install-completion
+
+# Finish a branch (in any GitHub project, run by you, never by the agent)
+ai-rules finish src/app.py tests/test_app.py
+ai-rules finish --dry-run src/app.py
 ```
 
 Completion covers commands and options, and the `agent` argument of `install`, `remove`, `update`, `status`, `generate`, `verify` and `skills status` (keys read from `agents.toml`, with the agent's display name as help in zsh and fish). Paths such as `--log-dir` are completed by the shell. Completion stays silent when `agents.toml` cannot be found. `--install-completion` also edits your shell startup file (with a dotfiles-managed `.bashrc` that means an uncommitted change in your dotfiles); to avoid that, write the script yourself, for bash `ai-rules --show-completion bash > ~/.local/share/bash-completion/completions/ai-rules` (loaded on demand by the `bash-completion` package).
@@ -223,6 +229,17 @@ The permission rules above match every subcommand of a compound command, but not
 - lets the agent run `git commit` only as `git commit -s -F .private/COMMIT_MESSAGE` with a non-empty reviewed message and no `git -c` setting that would skip your commit hooks, signature or identity (`core.hooksPath`, `commit.gpgSign`, `user.*`); you still confirm it.
 
 It never allows anything, so it can only make the rules stricter. It needs `python3` (standard library only, about 20 ms per command); if `python3` is missing or the hook fails, Claude Code shows a hook error and the permission rules still apply. `ai-rules status claude` shows its link, registration and `python3`. To turn it off, remove its entry from `hooks.PreToolUse` in `~/.claude/settings.json` (an `ai-rules update` adds it back). Specification: `docs/specs/0001-pre-tool-guard.md`.
+
+### Finishing a branch
+
+`ai-rules finish [FILES]...` replaces the command block that `ai-rules-finishing-a-branch` used to give: it runs in the project you are in (any GitHub repository), not in this one. The agent writes `.private/COMMIT_MESSAGE` and `.private/PR_BODY.md`; you run the command.
+
+1. Checks before changing anything: `gh` installed and authenticated, the branch is not the base, both message files are not empty, no staged file outside the list, each listed file changed (files are relative to the current directory).
+2. Prints a summary (repository, branch and base, head commit, files, title: the first line of the commit message) and asks `Continue? [y/N]` once; `--yes` skips the question, and without a terminal the command stops unless `--yes` is given.
+3. Runs seven steps, each checked against git or GitHub afterwards: `git add` of each file and `git commit -s -F .private/COMMIT_MESSAGE`; `git push -u`; `gh pr create`; wait for the checks (up to 60 seconds for them to appear, then until they finish); `gh pr merge --merge` with the subject `Merge pull request from <owner>/<branch>`; `git checkout` and `git pull --ff-only` of the base, which must then equal the remote base and contain the merge commit; `git branch -d` and `git push --delete` of the branch.
+4. A step whose result is already there reports `done`, so after a failure (push refused, red check, network) you fix the cause and run the same command again.
+
+It never forces anything (no `--force`, no `branch -D`). Options: `--branch` (default: the current branch, needed to resume from the base), `--base` (default: the GitHub default branch), `--remote` (default: the upstream, or the only remote), `--dry-run` (checks, then lists the steps and their commands). Exit codes: 0 done, 1 a step failed (rerun to resume), 2 usage or precondition error, 3 cancelled, 130 interrupted with Ctrl-C (rerun to resume). The pre-tool guard denies `ai-rules finish` and `ai-rules release` to the agent. Specification: `docs/specs/0002-finish-and-release-commands.md`.
 
 ### What remove does
 

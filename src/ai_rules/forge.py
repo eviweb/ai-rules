@@ -1,0 +1,205 @@
+"""git and GitHub (gh) access for ``ai-rules finish`` and ``ai-rules release``.
+
+Spec ``docs/specs/0002-finish-and-release-commands.md`` (C8, C9). Every call
+is a subprocess; the readers return the real state of the repository, the
+remote and GitHub, which the steps compare with what they expect.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from ai_rules.workflow import PreconditionFailed, StepFailed
+
+_NOT_FOUND = "HTTP 404"
+
+
+@dataclass(frozen=True)
+class RepoContext:
+    top: Path
+    remote: str
+    base: str
+    owner_repo: str
+
+
+@dataclass(frozen=True)
+class PullRequest:
+    number: int
+    state: str
+    url: str
+    head_sha: str | None
+    merge_sha: str | None
+
+
+def _completed(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, cwd=cwd, capture_output=True, text=True, check=False)
+
+
+def run(args: list[str], cwd: Path) -> str:
+    """Run *args* in *cwd* and return stdout; a non-zero exit raises ``StepFailed``."""
+    result = _completed(args, cwd)
+    if result.returncode != 0:
+        raise StepFailed(f"{' '.join(args)} failed (exit {result.returncode}): {result.stderr.strip()}")
+    return result.stdout
+
+
+def gh_json(args: list[str], cwd: Path) -> Any:
+    return json.loads(run(["gh", *args], cwd))
+
+
+def _upstream_remote(top: Path, branch: str) -> str | None:
+    result = _completed(["git", "config", "--get", f"branch.{branch}.remote"], top)
+    return result.stdout.strip() or None
+
+
+def resolve_context(cwd: Path, *, remote: str | None, base: str | None, branch: str | None) -> RepoContext:
+    """Find the repository, its remote and base, and check that gh can reach GitHub (C8, C9)."""
+    top_result = _completed(["git", "rev-parse", "--show-toplevel"], cwd)
+    if top_result.returncode != 0:
+        raise PreconditionFailed(f"{cwd} is not a git repository")
+    top = Path(top_result.stdout.strip())
+
+    remotes = run(["git", "remote"], top).split()
+    if remote is None:
+        current = branch or run(["git", "branch", "--show-current"], top).strip()
+        remote = _upstream_remote(top, current) if current else None
+        if remote is None:
+            if len(remotes) != 1:
+                raise PreconditionFailed(
+                    f"no upstream and {len(remotes)} remotes ({', '.join(remotes) or 'none'}): pass --remote"
+                )
+            remote = remotes[0]
+    elif remote not in remotes:
+        raise PreconditionFailed(f"remote {remote} not found (remotes: {', '.join(remotes) or 'none'})")
+
+    if shutil.which("gh") is None:
+        raise PreconditionFailed("gh is required: https://cli.github.com")
+    if _completed(["gh", "auth", "status"], top).returncode != 0:
+        raise PreconditionFailed("gh is not authenticated: run gh auth login")
+    repo = gh_json(["repo", "view", "--json", "nameWithOwner,defaultBranchRef"], top)
+    return RepoContext(
+        top=top,
+        remote=remote,
+        base=base or repo["defaultBranchRef"]["name"],
+        owner_repo=repo["nameWithOwner"],
+    )
+
+
+def remote_ref_sha(ctx: RepoContext, ref: str) -> str | None:
+    """Commit of *ref* on the remote itself (``git ls-remote``), never the local tracking ref."""
+    output = run(["git", "ls-remote", ctx.remote, ref], ctx.top).split()
+    return output[0] if output else None
+
+
+def head_sha(ctx: RepoContext) -> str:
+    return run(["git", "rev-parse", "HEAD"], ctx.top).strip()
+
+
+def find_pull_request(ctx: RepoContext, branch: str, head: str | None) -> PullRequest | None:
+    """The open pull request from *branch*, else the merged one whose head is *head*.
+
+    A branch name reused after an older merged pull request must not make that
+    old pull request look like this one. Without *head* (the branch is gone
+    locally and on the remote), the latest merged pull request of the branch.
+    """
+    listed = gh_json(
+        ["pr", "list", "--head", branch, "--state", "all", "--json", "number,state,url,headRefOid,mergeCommit"],
+        ctx.top,
+    )
+    prs = [
+        PullRequest(
+            number=item["number"],
+            state=item["state"],
+            url=item["url"],
+            head_sha=item["headRefOid"],
+            merge_sha=(item.get("mergeCommit") or {}).get("oid"),
+        )
+        for item in listed
+    ]
+    for pr in prs:
+        if pr.state == "OPEN":
+            return pr
+    merged = sorted((pr for pr in prs if pr.state == "MERGED"), key=lambda pr: pr.number, reverse=True)
+    for pr in merged:
+        if head is None or pr.head_sha == head:
+            return pr
+    return None
+
+
+def local_ref_sha(ctx: RepoContext, ref: str) -> str | None:
+    result = _completed(["git", "rev-parse", "--verify", "-q", ref], ctx.top)
+    return result.stdout.strip() or None
+
+
+def current_branch(ctx: RepoContext) -> str:
+    return run(["git", "branch", "--show-current"], ctx.top).strip()
+
+
+def is_ancestor(ctx: RepoContext, ancestor: str, descendant: str) -> bool:
+    return _completed(["git", "merge-base", "--is-ancestor", ancestor, descendant], ctx.top).returncode == 0
+
+
+def staged_paths(ctx: RepoContext) -> list[str]:
+    return run(["git", "diff", "--cached", "--name-only", "-z"], ctx.top).split("\0")[:-1]
+
+
+def changed_paths(ctx: RepoContext, files: tuple[str, ...]) -> list[str]:
+    """Those of *files* (relative to the top) that differ from HEAD: modified, added, deleted or untracked."""
+    if not files:
+        return []
+    output = run(["git", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", *files],
+                 ctx.top)
+    return [entry[3:] for entry in output.split("\0") if len(entry) > 3]
+
+
+def _check_state(item: dict[str, str]) -> str:
+    if item.get("__typename") == "StatusContext":
+        return item.get("state", "PENDING").upper()
+    if item.get("status", "").upper() != "COMPLETED":
+        return "PENDING"
+    return (item.get("conclusion") or "PENDING").upper()
+
+
+def check_states(ctx: RepoContext, number: int) -> list[str]:
+    """States of the pull request checks: ``PENDING`` or the conclusion (``SUCCESS``, ``FAILURE``...)."""
+    rollup = gh_json(["pr", "view", str(number), "--json", "statusCheckRollup"], ctx.top)["statusCheckRollup"]
+    return [_check_state(item) for item in rollup]
+
+
+def runs_for(ctx: RepoContext, sha: str) -> list[str]:
+    """States of the workflow runs of commit *sha*, as for ``check_states``."""
+    runs = gh_json(["run", "list", "--commit", sha, "--json", "status,conclusion"], ctx.top)
+    return [_check_state(run_item) for run_item in runs]
+
+
+def _gh_api_or_none(ctx: RepoContext, path: str) -> Any | None:
+    result = _completed(["gh", "api", path], ctx.top)
+    if result.returncode != 0:
+        if _NOT_FOUND in result.stderr:
+            return None
+        raise StepFailed(f"gh api {path} failed: {result.stderr.strip()}")
+    return json.loads(result.stdout)
+
+
+def remote_tag_commit(ctx: RepoContext, tag: str) -> str | None:
+    """Commit the remote tag points to, read through the GitHub API (annotated tags dereferenced)."""
+    ref = _gh_api_or_none(ctx, f"repos/{ctx.owner_repo}/git/ref/tags/{tag}")
+    if ref is None:
+        return None
+    if ref["object"]["type"] == "tag":
+        return gh_json(["api", f"repos/{ctx.owner_repo}/git/tags/{ref['object']['sha']}"], ctx.top)["object"]["sha"]
+    return ref["object"]["sha"]
+
+
+def release_info(ctx: RepoContext, tag: str) -> dict[str, Any] | None:
+    result = _completed(["gh", "release", "view", tag, "--json", "tagName,isDraft,url"], ctx.top)
+    if result.returncode != 0:
+        if "release not found" in result.stderr:
+            return None
+        raise StepFailed(f"gh release view {tag} failed: {result.stderr.strip()}")
+    return json.loads(result.stdout)

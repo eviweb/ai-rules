@@ -133,6 +133,10 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 ### R5 — Hooks (R5a in 0.10.0)
 - [x] R5a `pre-tool-guard` (spec `docs/specs/0001-pre-tool-guard.md`, pytest, latency p95 20 ms); after merge: `ai-rules update` and a live check in a new session
 - [ ] R5b `session-start` bootstrap (0.10.x or 0.11.0), after a period of use of 0.9.0: note missed skills in `.private/`, optionally a script counting skill invocations in the Claude Code transcripts
+### Finish and release commands (0.11.0, spec `docs/specs/0002-finish-and-release-commands.md`)
+- [x] `ai-rules finish`: checked, resumable steps from commit to branch deletion; guard denies it and `release` to the agent
+- [ ] `ai-rules release X.Y.Z`: CI on the merge commit, tag on that exact commit, remote tag checked through the API, GitHub release
+- [ ] `ai-rules-finishing-a-branch` and `ai-rules-releasing` give the commands, the manual block as the fallback
 ### R6 — Cross-agent parity (0.11.0, breaking)
 - [ ] Replace `gemini` by `antigravity`, Codex execution policy, single `permissions.toml` source
 - [ ] Embed a rules version header in generated flat files (former deferred item), extend `verify` to skills and scoped outputs

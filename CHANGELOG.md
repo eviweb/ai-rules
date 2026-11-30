@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `ai-rules finish [FILES]...` (spec `docs/specs/0002-finish-and-release-commands.md`): commits, pushes, opens the pull request, waits for the checks, merges with a merge commit, updates the base and deletes the branch, in any GitHub project, in place of the pasted command block. Preconditions are checked before any change, a summary is confirmed once (`--yes` to skip; no terminal and no `--yes` stops), and each step is checked against git or the GitHub API afterwards: a `git pull` that leaves the base behind the remote stops the command instead of letting the next step run on the wrong commit. Running the same command again resumes, since finished steps report `done`. `--dry-run` lists the steps and commands. Nothing is forced. Exit codes 0, 1 (step failed), 2 (precondition), 3 (cancelled), 130 (Ctrl-C, rerun to resume)
+- Pre-tool guard: denies `ai-rules finish` and `ai-rules release` run by the agent, directly, by path, through `uv run`, `uvx` or `bash -c`
+
 ## [0.10.0] - 2026-11-30
 
 Roadmap R5a: safety hook. A `PreToolUse` guard for Claude Code blocks the destructive commands the permission rules miss and holds the agent to the commit workflow; `ai-rules` now prunes the links it no longer declares; `rules/docs.md` is 2.8 KB lighter. Run `ai-rules update` after upgrading to link and register the guard.

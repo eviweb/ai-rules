@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import sys
+import time
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Optional
@@ -10,6 +12,15 @@ import typer
 from ai_rules import __version__
 from ai_rules.agent import load_agents
 from ai_rules.config import find_repo_root
+from ai_rules.finish import (
+    CHECKS_POLL_INTERVAL,
+    CHECKS_REGISTRATION_TIMEOUT,
+    finish_preconditions,
+    finish_report,
+    finish_steps,
+    finish_summary,
+)
+from ai_rules.forge import resolve_context
 from ai_rules.generator import generate_flat_file, verify_flat_file
 from ai_rules.installer import (
     install_agent,
@@ -21,6 +32,17 @@ from ai_rules.installer import (
 )
 from ai_rules.model_tiers import model_tiers_path, model_tiers_status
 from ai_rules.skills import describe_skill, discover_skills, verify_skills
+from ai_rules.workflow import (
+    EXIT_CANCELLED,
+    EXIT_INTERRUPTED,
+    EXIT_PRECONDITION,
+    EXIT_STEP_FAILED,
+    Cancelled,
+    PreconditionFailed,
+    StepFailed,
+    confirm,
+    run_steps,
+)
 
 app = typer.Typer(
     name="ai-rules",
@@ -385,6 +407,84 @@ def update(
                 _echo(f"  regenerated {output.relative_to(repo_root)}")
 
     _echo("\nDone.")
+
+
+def _stdin_is_tty() -> bool:
+    return sys.stdin.isatty()
+
+
+def _relative_to_top(top: Path, cwd: Path, name: str) -> str:
+    """Path of *name* (given from *cwd*) relative to the repository *top*."""
+    resolved = Path(os.path.realpath(cwd / name))
+    try:
+        return resolved.relative_to(top.resolve()).as_posix()
+    except ValueError:
+        raise PreconditionFailed(f"{name} is outside the repository {top}") from None
+
+
+@app.command()
+def finish(
+    files: Annotated[
+        Optional[list[str]],
+        typer.Argument(help="Files to commit, relative to the current directory."),
+    ] = None,
+    branch: Annotated[
+        Optional[str],
+        typer.Option("--branch", help="Branch to finish. Defaults to the current branch."),
+    ] = None,
+    base: Annotated[
+        Optional[str],
+        typer.Option("--base", help="Branch to merge into. Defaults to the GitHub default branch."),
+    ] = None,
+    remote: Annotated[
+        Optional[str],
+        typer.Option("--remote", help="Remote to push to. Defaults to the upstream, or the only remote."),
+    ] = None,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", "-y", help="Do not ask for confirmation."),
+    ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", "-n", help="Check, show the steps and their commands, change nothing."),
+    ] = False,
+) -> None:
+    """Commit, push, open the pull request, wait for checks, merge, update the base and delete the branch.
+
+    Reads .private/COMMIT_MESSAGE (its first line is the pull request title) and
+    .private/PR_BODY.md. Each step checks its result; run the same command again
+    to resume after a failure. Exit codes: 0 done, 1 step failed, 2 usage or
+    precondition error, 3 cancelled.
+    """
+    cwd = Path.cwd()
+    try:
+        ctx = resolve_context(cwd, remote=remote, base=base, branch=branch)
+        relative = [_relative_to_top(ctx.top, cwd, name) for name in files or []]
+        plan = finish_preconditions(ctx, branch, relative)
+        for line in finish_summary(ctx, plan):
+            _echo(line)
+        if not dry_run:
+            confirm(assume_yes=yes, stdin_is_tty=_stdin_is_tty(), read=input)
+        steps = finish_steps(ctx, plan, poll_interval=CHECKS_POLL_INTERVAL,
+                             registration_timeout=CHECKS_REGISTRATION_TIMEOUT, sleep=time.sleep,
+                             clock=time.monotonic)
+        run_steps(steps, dry_run=dry_run, echo=_echo)
+        if not dry_run:
+            for line in finish_report(ctx, plan):
+                _echo(line)
+    except PreconditionFailed as error:
+        _echo(f"Error: {error}", err=True)
+        raise typer.Exit(EXIT_PRECONDITION) from None
+    except Cancelled as error:
+        _echo(str(error), err=True)
+        raise typer.Exit(EXIT_CANCELLED) from None
+    except StepFailed as error:
+        _echo(f"Error: {error}", err=True)
+        _echo("Fix the cause, then run the same command again to resume.", err=True)
+        raise typer.Exit(EXIT_STEP_FAILED) from None
+    except KeyboardInterrupt:
+        _echo("\ninterrupted: run the same command again to resume", err=True)
+        raise typer.Exit(EXIT_INTERRUPTED) from None
 
 
 skills_app = typer.Typer(

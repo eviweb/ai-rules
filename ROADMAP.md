@@ -343,7 +343,7 @@ Explicitly **not** adopted (or deferred):
 | 0.8.0 | Phase 3 — core + scoped rules, size budgets | Yes (layout change) |
 | 0.9.0 | Phase 4 — process skills | No |
 | 0.10.0 | Phase 5 part A — pre-tool guard (part B pending usage data) | No |
-| 0.11.0 | Phase 6 — cross-agent parity | Yes (gemini agent replaced by antigravity; migration automatic) |
+| 0.11.0 | Phase 6 — cross-agent parity; `ai-rules finish` and `release` (spec 0002, outside the phases) | Yes (gemini agent replaced by antigravity; migration automatic) |
 | 1.0.0 | Phase 7 gate passed, docs complete | — |
 
 Each phase follows the strict profile: one PR per phase item, merge commit, CI green, release commit bumps `VERSION` only.

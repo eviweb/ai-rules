@@ -114,4 +114,5 @@ Each scenario becomes a test; the test corpus holds every example of this spec a
 
 - R5b and the `-c` part of R8 were added on 2026-11-26 after the final review of the implementation found `bash -c 'sudo rm -rf …'`, `doas` and `git -c core.hooksPath=… commit` passing.
 - R7 denies `git checkout --` in every form, including `git checkout -- <file>`, like the existing rule: it discards uncommitted work.
+- `ai-rules finish` and `ai-rules release` run by the agent are denied too, including through `uv run`, `uvx`, a path or `bash -c`: requirement G1 of `docs/specs/0002-finish-and-release-commands.md` (2026-11-30).
 - R9 is a heuristic on keywords: it will ask for some harmless code (a variable named `remove`) and miss obfuscated code. Accepted by the user on 2026-11-26 as a deliberate trade-off between friction and protection; to revisit after use.

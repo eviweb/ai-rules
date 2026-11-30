@@ -570,7 +570,30 @@ def _decide_simple(simple: SimpleCommand, cwd: str, depth: int) -> Decision:
         return _decide_git(args, cwd)
     if INLINE_CODE_INTERPRETERS.match(program):
         return _decide_inline_code(args, simple.stdin_text)
+    if program == "ai-rules":
+        return _decide_ai_rules(args)
+    if program in ("uv", "uvx"):
+        return _decide_through_uv(args)
     return NO_DECISION
+
+
+AI_RULES_PUBLISHING_COMMANDS = frozenset({"finish", "release"})
+AI_RULES_OPTIONS_WITH_VALUE = frozenset({"--log-dir"})
+
+
+def _decide_ai_rules(args: tuple[str, ...]) -> Decision:
+    """Spec 0002 G1: ``ai-rules finish`` and ``ai-rules release`` publish; only the user runs them."""
+    index = _skip_options(args, 0, set(AI_RULES_OPTIONS_WITH_VALUE))
+    if index < len(args) and args[index] in AI_RULES_PUBLISHING_COMMANDS:
+        return Decision("deny", f"ai-rules {args[index]} commits, pushes, merges or publishes: "
+                                "the user runs them; give the user the command instead")
+    return NO_DECISION
+
+
+def _decide_through_uv(args: tuple[str, ...]) -> Decision:
+    """``uv run … ai-rules …`` and ``uvx ai-rules …``: decide on the ai-rules part."""
+    candidates = [index for index, word in enumerate(args) if word.rsplit("/", 1)[-1] == "ai-rules"]
+    return _strictest([_decide_ai_rules(args[index + 1:]) for index in candidates])
 
 
 SEPARATE_CALL_HINT = "run the other commands of this call in a separate call"

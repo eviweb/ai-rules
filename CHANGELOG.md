@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `rules/docs.md` keeps only the duties that apply while working (docs updated in the same commit, `TODO.md` kept current, version read from `VERSION`): 4.8 KB to 2.0 KB, about 1k tokens less each time `VERSION`, `README.md`, `CHANGELOG.md`, `TODO.md` or `docs/**` is read. The project-setup part (required files, `TODO.md` structure, `.private/` and `.gitignore`, community files, first commit) stays in `ai-rules-starting-a-project`, which carried it already; a test checks that every paragraph of the rule is still in the skill and caps the rule at 2 KiB
 - Pre-tool guard: when it denies a call that holds several commands, the reason now tells the agent to run the other commands in a separate call. Claude Code takes one decision per tool call, so a deny blocks the harmless commands of the same call too (seen in the first live test, where an `ls` was lost)
 
 ### Added

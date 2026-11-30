@@ -33,12 +33,17 @@ def _skill_text(name: str) -> str:
     "skill, rule",
     [(skill, rule) for skill, rules in DUPLICATED_RULES.items() for rule in rules],
 )
-def test_skill_carries_the_scoped_rule_text_unchanged(skill: str, rule: str) -> None:
+def test_skill_carries_every_paragraph_of_the_scoped_rule(skill: str, rule: str) -> None:
+    """The rule is a subset of the skill: each paragraph, except its pointer to the skill."""
     from ai_rules.generator import split_frontmatter
 
     rule_text = split_frontmatter((REPO_ROOT / "rules" / rule).read_text())[1].strip()
+    skill_text = _skill_text(skill)
+    paragraphs = [block.strip() for block in rule_text.split("\n\n") if block.strip()]
 
-    assert rule_text in _skill_text(skill)
+    missing = [block for block in paragraphs if skill not in block and block not in skill_text]
+
+    assert missing == []
 
 
 def test_every_skill_exists() -> None:

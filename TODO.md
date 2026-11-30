@@ -91,7 +91,7 @@
 - [x] Codex native skills (`~/.agents/skills`), confirmed in a Codex session (`/skills`, `$ai-rules` filter)
 - [x] Transition skills with unchanged wording: `ai-rules-starting-a-project`, `ai-rules-quality-dimensions`, `ai-rules-reviewing-changes`, `ai-rules-pull-requests-and-issues` (parity test with their rules)
 - [x] Skill listing cost measured with `/context`: ~0.3k tokens for the four skills (`docs/metrics/0.7.0.md`)
-- [ ] Observe the trigger quality of the descriptions over the 0.7.0 cycle
+- [x] Observe the trigger quality of the descriptions over the 0.7.0 cycle (superseded: usage period of 0.9.0 and transcript analysis, before R5b)
 ### R3 — Core slimming and scoped rules (0.8.0, breaking)
 - [x] `core/` (always loaded, ≤ 200 lines / 10 KB) + scoped rules with `paths:` frontmatter + CI size budgets
 - [x] Gemini and Codex flat files generated from templates (`flat_source`); skill-owned rules unloaded from `rules/`
@@ -127,7 +127,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] PR F: `ai-rules-finishing-a-branch`, `ai-rules-releasing` (`release.md` becomes the skill; `changelog.md` and `versioning.md` stay scoped)
 - [x] PR G1: `docs/metrics/0.9.0.md`, README, CHANGELOG, listing budget test (5 KiB)
 - [x] PR G2: release 0.9.0 (`release/0.9.0`, first run of `ai-rules-releasing`)
-- [ ] After 0.9.0: narrow `rules/docs.md` to the doc-sync duties; its project-setup part (`.gitignore` template, community files, `TODO.md` structure) is already in `ai-rules-starting-a-project` and makes a `VERSION` read cost ~1.6k of its ~2.1k (`docs/metrics/0.9.0.md`)
+- [x] After 0.9.0: narrow `rules/docs.md` to the doc-sync duties; its project-setup part (`.gitignore` template, community files, `TODO.md` structure) is already in `ai-rules-starting-a-project` and makes a `VERSION` read cost ~1.6k of its ~2.1k (`docs/metrics/0.9.0.md`)
 - [ ] After 0.9.0: per-language split of `naming`, `error-handling`, `testing`, `logging` with the same manifest-driven mechanism, adding Rust and PHP (a read of one `.py` file loads about 7 KB of other languages today)
 
 ### R5 — Hooks (0.10.0)
@@ -142,7 +142,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 ### R8 — Wording and consistency cleanup (alongside R2–R4)
 - [ ] Project instructions template (from `ai-custom/prompts/templates/project-prompt.md`) as a reference of `ai-rules-starting-a-project`; optional line on shell aliases and completion in `cli.md`
 - [ ] Agent-neutral rules, TDD scope clause, single owner per topic, docs refresh, fate of `templates/ci-triggers.md`
-- [ ] `tdd.md`: make the Refactor step explicit (after green, review the diff, name what was simplified or state "nothing to refactor")
+- [x] `tdd.md`: make the Refactor step explicit (done in R4, PR C1) (after green, review the diff, name what was simplified or state "nothing to refactor")
 
 ---
 

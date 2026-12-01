@@ -166,3 +166,9 @@ def test_completion_lists_finish_options(home: Path) -> None:
     result = complete("ai-rules finish --", env_home=home)
 
     assert set(result.stdout.split()) >= {"--branch", "--base", "--remote", "--modified-only", "--except", "--yes", "--dry-run"}
+
+
+def test_completion_lists_release_options(home: Path) -> None:
+    result = complete("ai-rules release --", env_home=home)
+
+    assert set(result.stdout.split()) >= {"--commit", "--base", "--remote", "--yes", "--dry-run"}

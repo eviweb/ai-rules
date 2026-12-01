@@ -3,6 +3,8 @@ from __future__ import annotations
 import os
 import sys
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Optional
@@ -13,8 +15,6 @@ from ai_rules import __version__
 from ai_rules.agent import load_agents
 from ai_rules.config import find_repo_root
 from ai_rules.finish import (
-    CHECKS_POLL_INTERVAL,
-    CHECKS_REGISTRATION_TIMEOUT,
     finish_preconditions,
     finish_report,
     finish_resume_command,
@@ -32,8 +32,17 @@ from ai_rules.installer import (
     status_skill_dirs,
 )
 from ai_rules.model_tiers import model_tiers_path, model_tiers_status
+from ai_rules.release import (
+    release_preconditions,
+    release_report,
+    release_resume_command,
+    release_steps,
+    release_summary,
+)
 from ai_rules.skills import describe_skill, discover_skills, verify_skills
 from ai_rules.workflow import (
+    CHECKS_POLL_INTERVAL,
+    CHECKS_REGISTRATION_TIMEOUT,
     EXIT_CANCELLED,
     EXIT_INTERRUPTED,
     EXIT_PRECONDITION,
@@ -42,6 +51,7 @@ from ai_rules.workflow import (
     PlainReporter,
     PreconditionFailed,
     Reporter,
+    Step,
     StepFailed,
     TerminalReporter,
     confirm,
@@ -413,6 +423,52 @@ def update(
     _echo("\nDone.")
 
 
+@dataclass(frozen=True)
+class _Workflow:
+    """What finish and release hand to the shared runner, once their preconditions passed."""
+
+    summary: list[str]
+    build_steps: Callable[[Reporter], list[Step]]
+    report: Callable[[], list[str]]
+    resume: Callable[[], str]
+
+
+def _run_workflow(prepare: Callable[[], _Workflow], *, yes: bool, dry_run: bool) -> None:
+    """Preconditions, summary, one confirmation, the steps, the report; exit codes of spec 0002."""
+    workflow: _Workflow | None = None
+
+    def resume_hint() -> None:
+        if workflow is not None:
+            _echo(f"To resume: {workflow.resume()}", err=True)
+
+    try:
+        workflow = prepare()
+        for line in workflow.summary:
+            _echo(line)
+        if not dry_run:
+            confirm(assume_yes=yes, stdin_is_tty=_stdin_is_tty(), read=input)
+        reporter = _step_reporter()
+        run_steps(workflow.build_steps(reporter), dry_run=dry_run, reporter=reporter)
+        if not dry_run:
+            for line in workflow.report():
+                _echo(line)
+    except PreconditionFailed as error:
+        _echo(f"Error: {error}", err=True)
+        raise typer.Exit(EXIT_PRECONDITION) from None
+    except Cancelled as error:
+        _echo(str(error), err=True)
+        raise typer.Exit(EXIT_CANCELLED) from None
+    except StepFailed as error:
+        _echo(f"Error: {error}", err=True)
+        _echo("Fix the cause, then run the same command again to resume.", err=True)
+        resume_hint()
+        raise typer.Exit(EXIT_STEP_FAILED) from None
+    except KeyboardInterrupt:
+        _echo("\ninterrupted: run the same command again to resume", err=True)
+        resume_hint()
+        raise typer.Exit(EXIT_INTERRUPTED) from None
+
+
 def _stdin_is_tty() -> bool:
     return sys.stdin.isatty()
 
@@ -486,48 +542,71 @@ def finish(
     precondition error, 3 cancelled.
     """
     cwd = Path.cwd()
-    ctx = plan = None
 
-    def resume_hint() -> None:
-        if ctx is None or plan is None:
-            return
-        command = finish_resume_command(ctx, plan, paths=paths or [], modified_only=modified_only,
-                                        excluded=except_paths or [], base=base, remote=remote)
-        _echo(f"To resume: {command}", err=True)
-
-    try:
+    def prepare() -> _Workflow:
         ctx = resolve_context(cwd, remote=remote, base=base, branch=branch)
         relative = [_relative_to_top(ctx.top, cwd, name) for name in paths or []]
         excluded = tuple(_relative_to_top(ctx.top, cwd, name) for name in except_paths or [])
         plan = finish_preconditions(ctx, branch, relative, modified_only=modified_only, excluded=excluded)
-        for line in finish_summary(ctx, plan):
-            _echo(line)
-        if not dry_run:
-            confirm(assume_yes=yes, stdin_is_tty=_stdin_is_tty(), read=input)
-        reporter = _step_reporter()
-        steps = finish_steps(ctx, plan, poll_interval=CHECKS_POLL_INTERVAL,
-                             registration_timeout=CHECKS_REGISTRATION_TIMEOUT, sleep=time.sleep,
-                             clock=time.monotonic, on_progress=reporter.update)
-        run_steps(steps, dry_run=dry_run, reporter=reporter)
-        if not dry_run:
-            for line in finish_report(ctx, plan):
-                _echo(line)
-    except PreconditionFailed as error:
-        _echo(f"Error: {error}", err=True)
-        raise typer.Exit(EXIT_PRECONDITION) from None
-    except Cancelled as error:
-        _echo(str(error), err=True)
-        raise typer.Exit(EXIT_CANCELLED) from None
-    except StepFailed as error:
-        _echo(f"Error: {error}", err=True)
-        _echo("Fix the cause, then run the same command again to resume.", err=True)
-        resume_hint()
-        raise typer.Exit(EXIT_STEP_FAILED) from None
-    except KeyboardInterrupt:
-        _echo("\ninterrupted: run the same command again to resume", err=True)
-        resume_hint()
-        raise typer.Exit(EXIT_INTERRUPTED) from None
+        return _Workflow(
+            summary=finish_summary(ctx, plan),
+            build_steps=lambda reporter: finish_steps(
+                ctx, plan, poll_interval=CHECKS_POLL_INTERVAL, registration_timeout=CHECKS_REGISTRATION_TIMEOUT,
+                sleep=time.sleep, clock=time.monotonic, on_progress=reporter.update),
+            report=lambda: finish_report(ctx, plan),
+            resume=lambda: finish_resume_command(ctx, plan, paths=paths or [], modified_only=modified_only,
+                                                 excluded=except_paths or [], base=base, remote=remote),
+        )
 
+    _run_workflow(prepare, yes=yes, dry_run=dry_run)
+
+
+@app.command()
+def release(
+    version: Annotated[str, typer.Argument(help="Version to release, X.Y.Z (no v prefix).")],
+    commit: Annotated[
+        Optional[str],
+        typer.Option("--commit", help="Commit to tag. Defaults to the head of the remote base."),
+    ] = None,
+    base: Annotated[
+        Optional[str],
+        typer.Option("--base", help="Release branch. Defaults to the GitHub default branch."),
+    ] = None,
+    remote: Annotated[
+        Optional[str],
+        typer.Option("--remote", help="Remote to push the tag to. Defaults to the upstream, or the only remote."),
+    ] = None,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", "-y", help="Do not ask for confirmation."),
+    ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", "-n", help="Check, show the steps and their commands, change nothing."),
+    ] = False,
+) -> None:
+    """Wait for CI on the release commit, tag that exact commit, push the tag and publish the GitHub release.
+
+    Run it after the release pull request is merged. Reads .private/TAGGING_MESSAGE
+    and .private/RELEASE_MESSAGE. Local HEAD, local base and remote base must be
+    the commit to tag, and VERSION there must hold the version. Exit codes: 0 done,
+    1 step failed, 2 usage or precondition error, 3 cancelled, 130 interrupted.
+    """
+    cwd = Path.cwd()
+
+    def prepare() -> _Workflow:
+        ctx = resolve_context(cwd, remote=remote, base=base, branch=None)
+        plan = release_preconditions(ctx, version, commit)
+        return _Workflow(
+            summary=release_summary(ctx, plan),
+            build_steps=lambda reporter: release_steps(
+                ctx, plan, poll_interval=CHECKS_POLL_INTERVAL, registration_timeout=CHECKS_REGISTRATION_TIMEOUT,
+                sleep=time.sleep, clock=time.monotonic, on_progress=reporter.update),
+            report=lambda: release_report(ctx, plan),
+            resume=lambda: release_resume_command(plan, base=base, remote=remote),
+        )
+
+    _run_workflow(prepare, yes=yes, dry_run=dry_run)
 
 skills_app = typer.Typer(
     name="skills",

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -46,6 +47,16 @@ def run(args: list[str], cwd: Path) -> str:
     if result.returncode != 0:
         raise StepFailed(f"{' '.join(args)} failed (exit {result.returncode}): {result.stderr.strip()}")
     return result.stdout
+
+
+def commands_runner(ctx: RepoContext, commands: Callable[[], list[list[str]]]) -> Callable[[], None]:
+    """A step action that runs *commands* in order from the repository top."""
+
+    def runner() -> None:
+        for command in commands():
+            run(command, ctx.top)
+
+    return runner
 
 
 def gh_json(args: list[str], cwd: Path) -> Any:

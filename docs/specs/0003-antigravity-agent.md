@@ -41,7 +41,7 @@ Removal of the `gemini` agent and migration
 - **M1** `agents/gemini/` and every reference to the `gemini` agent shall be removed from the code, the tests and the documentation, except the migration of M2 and M3 and the history in `CHANGELOG.md`.
 - **M2** When `install` or `update` runs for `antigravity`, a `~/.gemini/GEMINI.md` symlink pointing into the repository shall be removed, through the existing stale-link pruning.
 - **M3** When that link is removed and no backup of `GEMINI.md` exists under the `antigravity` backup directory, the most recent backup of `GEMINI.md` under the former `gemini` backup directory shall be restored.
-- **M4** When `ai-rules install`, `update`, `remove`, `status`, `generate` or `verify` is given the key `gemini`, the command shall fail as for any undeclared agent: exit code 1 and the list of declared agents (existing behavior, kept).
+- **M4** When `ai-rules install`, `update`, `remove`, `status`, `generate` or `verify` is given the key `gemini`, the command shall fail as for any undeclared agent: exit code 2 (misuse) and the list of declared agents.
 
 Provenance header
 

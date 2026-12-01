@@ -194,9 +194,9 @@ def test_status_omits_the_guard_for_agents_without_it(repo: Path) -> None:
     assert "[guard]" not in invoke(["status", "codex"], repo).output
 
 
-def test_status_unknown_agent_exits_1(repo: Path) -> None:
+def test_status_unknown_agent_exits_2(repo: Path) -> None:
     result = invoke(["status", "unknown"], repo)
-    assert result.exit_code == 1
+    assert result.exit_code == 2
 
 
 # ---------------------------------------------------------------------------
@@ -226,9 +226,9 @@ def test_install_dry_run_makes_no_changes(repo: Path, tmp_path: Path) -> None:
     assert not (tmp_path / "install" / "claude" / "CLAUDE.md").exists()
 
 
-def test_install_unknown_agent_exits_1(repo: Path) -> None:
+def test_install_unknown_agent_exits_2(repo: Path) -> None:
     result = invoke(["install", "unknown"], repo)
-    assert result.exit_code == 1
+    assert result.exit_code == 2
 
 
 def test_install_is_idempotent(repo: Path) -> None:
@@ -267,9 +267,9 @@ def test_remove_dry_run_keeps_symlinks(repo: Path, tmp_path: Path) -> None:
     assert (tmp_path / "install" / "claude" / "CLAUDE.md").is_symlink()
 
 
-def test_remove_unknown_agent_exits_1(repo: Path) -> None:
+def test_remove_unknown_agent_exits_2(repo: Path) -> None:
     result = invoke(["remove", "unknown"], repo)
-    assert result.exit_code == 1
+    assert result.exit_code == 2
 
 
 # ---------------------------------------------------------------------------
@@ -426,7 +426,7 @@ def test_quiet_still_shows_errors(repo: Path) -> None:
     result = RUNNER.invoke(
         app, ["--quiet", "install", "unknown"], env={"AI_RULES_HOME": str(repo)}
     )
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "Error" in result.output
 
 
@@ -551,7 +551,7 @@ def test_list_shows_generated_rule_files(repo: Path) -> None:
 def test_install_gemini_is_an_unknown_agent(repo: Path) -> None:
     result = invoke(["install", "gemini"], repo)
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "unknown agent 'gemini'" in result.output
     assert "antigravity" in result.output
 

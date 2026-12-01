@@ -47,10 +47,22 @@ class SkillDir:
 
 
 @dataclass
+class RuleFiles:
+    """Generated rule files, linked one symlink per file.
+
+    *output* is the repository directory ``ai-rules generate`` writes them to;
+    *target* the directory, relative to ``install_dir``, receiving the links.
+    """
+
+    output: str
+    target: str
+
+
+@dataclass
 class Agent:
     key: str
     name: str
-    entry_point: str
+    entry_point: str | None
     install_dir: str
     supports_imports: bool
     condense_flat_file: bool
@@ -59,6 +71,8 @@ class Agent:
     settings_merges: list[SettingsMerge] = field(default_factory=list)
     skill_dirs: list[SkillDir] = field(default_factory=list)
     flat_source: str | None = None
+    rule_files: RuleFiles | None = None
+    former_keys: list[str] = field(default_factory=list)
 
     @property
     def install_path(self) -> Path:
@@ -88,10 +102,16 @@ def load_agents(config_path: Path) -> dict[str, Agent]:
             SkillDir(source=d["source"], target=d["target"])
             for d in agent_data.get("skill_dirs", [])
         ]
+        rule_files_data = agent_data.get("rule_files")
+        rule_files = (
+            RuleFiles(output=rule_files_data["output"], target=rule_files_data["target"])
+            if rule_files_data
+            else None
+        )
         agents[key] = Agent(
             key=key,
             name=agent_data["name"],
-            entry_point=agent_data["entry_point"],
+            entry_point=agent_data.get("entry_point"),
             install_dir=agent_data["install_dir"],
             supports_imports=agent_data.get("supports_imports", False),
             condense_flat_file=agent_data.get("condense_flat_file", False),
@@ -100,6 +120,8 @@ def load_agents(config_path: Path) -> dict[str, Agent]:
             settings_merges=settings_merges,
             skill_dirs=skill_dirs,
             flat_source=agent_data.get("flat_source"),
+            rule_files=rule_files,
+            former_keys=list(agent_data.get("former_keys", [])),
         )
 
     return agents

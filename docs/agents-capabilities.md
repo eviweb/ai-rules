@@ -1,0 +1,64 @@
+# Agent capabilities
+
+What each supported agent reads and enforces, and how ai-rules uses it. Every fact names the agent version it was checked on and its source, so a later version can be checked against it. A fact not confirmed is marked **unverified**; a point the documentation does not cover is marked **not stated**.
+
+Checked on 2026-12-01. Sources: the vendor documentation (URL), the documentation embedded in the binary (`strings <binary>`), the binary's own commands, or behavior observed by the user.
+
+## Summary
+
+| Capability | Claude Code | Codex 0.172.0 | Antigravity 1.5.20 |
+|---|---|---|---|
+| Global instructions | `~/.claude/CLAUDE.md`, `@path` imports | `~/.codex/AGENTS.md`, one flat file | `~/.gemini/config/rules/*.md`, one file per rule |
+| Conditional rules | `~/.claude/rules/*.md` with `paths:` | none | `trigger: glob` with `globs` |
+| Skills | `~/.claude/skills/` | `~/.agents/skills/` | `~/.gemini/config/skills/`, also `~/.agents/skills/` |
+| Hooks | `settings.json` `hooks` | `~/.codex/hooks.json` or `[hooks]` in `config.toml` | exist, format unverified |
+| Permissions | `settings.json` `permissions` | `~/.codex/rules/*.rules` (experimental) | `permission.allow` in the CLI `settings.json` |
+| What ai-rules deploys | `CLAUDE.md` importing `core/`, `rules/` linked, skills, settings merge, pre-tool guard | flat `AGENTS.md` (core + scoped rules), skills, `project_doc_max_bytes` patch | one generated rule per `core/` and `rules/` file, skills |
+
+## Claude Code
+
+| Topic | Fact | Source |
+|---|---|---|
+| Instructions | `~/.claude/CLAUDE.md` holds user instructions, loaded at launch in every session | https://code.claude.com/docs/en/memory |
+| Imports | `@path` imports are expanded into context alongside the importing file; relative paths resolve from the importing file; at most four hops deep | https://code.claude.com/docs/en/memory |
+| Conditional rules | `~/.claude/rules/*.md` apply to every project; a rule without `paths` loads at launch; a rule with `paths:` loads when the agent reads, writes or edits a matching file; `paths` is the only field read | https://code.claude.com/docs/en/memory |
+| Skills | `~/.claude/skills/<name>/SKILL.md`; the description is listed at start, the body loads only when the skill is used; description and `when_to_use` truncated at 1,536 characters in the listing (unverified: read from a summary of the page) | https://code.claude.com/docs/en/skills |
+| Hooks | Configured in `settings.json` (`~/.claude/settings.json` for all projects); `PreToolUse` runs before a tool call and can block it; `SessionStart` matchers `startup`, `resume`, `clear`, `compact`, `fork`; a hook denies with `hookSpecificOutput.permissionDecision: "deny"` | https://code.claude.com/docs/en/hooks |
+| Permissions | `permissions.allow`, `ask`, `deny` in `settings.json`; evaluated deny, then ask, then allow; deny and ask rules apply when any subcommand of a compound command matches; `Bash(git push *)` does not match `git -C . push` | https://code.claude.com/docs/en/permissions |
+
+## Codex
+
+| Topic | Fact | Source |
+|---|---|---|
+| Instructions | In `~/.codex` (or `CODEX_HOME`), `AGENTS.override.md` if present, else `AGENTS.md`; only the first non-empty file is used | https://learn.chatgpt.com/codex/agent-configuration/agents-md |
+| Project files | From the project root down to the current directory, at most one file per directory (`AGENTS.override.md`, `AGENTS.md`, then `project_doc_fallback_filenames`), concatenated root first | https://learn.chatgpt.com/codex/agent-configuration/agents-md |
+| Imports | not stated; ai-rules generates a flat file | https://learn.chatgpt.com/codex/agent-configuration/agents-md |
+| Size limit | `project_doc_max_bytes`, 32 KiB by default, stops adding files once the combined size reaches it; whether it applies to `~/.codex/AGENTS.md` is not stated, so ai-rules keeps its patch to 131,072 | https://learn.chatgpt.com/codex/agent-configuration/agents-md, https://learn.chatgpt.com/codex/config-file/config-reference |
+| Conditional rules | none: every instruction file is loaded whole | https://learn.chatgpt.com/codex/agent-configuration/agents-md |
+| Skills | user skills in `$HOME/.agents/skills` (unverified: read from a summary of the page); `SKILL.md` must have `name` and `description`; name and description listed first, body loaded on use | https://learn.chatgpt.com/codex/build-skills |
+| Hooks | Enabled by default (`[features] hooks = false` disables them); events include `PreToolUse`, `PermissionRequest`, `SessionStart`; configured in `~/.codex/hooks.json` or a `[hooks]` table of `config.toml`; non-managed hooks must be trusted with `/hooks` | https://learn.chatgpt.com/codex/hooks |
+| Execution policy | Experimental; `.rules` files in `~/.codex/rules/`; `prefix_rule(pattern=…, decision=…, justification=…, match=…, not_match=…)`; decisions `allow`, `prompt`, `forbidden`, the most restrictive wins; checked with `codex execpolicy check --rules <file> -- <command>` | https://learn.chatgpt.com/codex/agent-configuration/rules; `codex execpolicy --help` |
+| Observed | `~/.codex/rules/default.rules` holds 332 `allow` rules written by the interface during sessions; ai-rules must never write that file | `~/.codex/rules/default.rules`, 2026-12-01 |
+| Approval and sandbox | `approval_policy`: `on-request`, `never`, or granular; `sandbox_mode`: `read-only`, `workspace-write`, `danger-full-access` | https://learn.chatgpt.com/codex/config-file/config-reference |
+
+## Antigravity
+
+Antigravity reads `~/.gemini`. Its documentation is embedded in the binary (`~/.gemini/bin/agy`, version 1.5.20); the facts below come from it unless stated otherwise.
+
+| Topic | Fact | Source |
+|---|---|---|
+| Instructions | Global rules from `~/.gemini/GEMINI.md`, `~/.gemini/AGENTS.md`, their counterparts under `~/.gemini/config/`, and `~/.gemini/config/rules/*.md`; standalone `GEMINI.md` and `AGENTS.md` take no frontmatter | embedded documentation |
+| Conditional rules | Frontmatter `trigger`: `always_on`, `glob`, `model_decision`, `manual`; only `always_on` rules are loaded unconditionally; `globs` is one comma-separated string matched against absolute paths and file names | embedded documentation |
+| Size limits | 24,000 bytes per rule file, cut on a line boundary beyond; 20,000 tokens shared by always-on and global rules, the excess demoted to a file path | embedded documentation |
+| Skills | `~/.gemini/config/skills/<name>/SKILL.md` and `~/.agents/skills/`, `~/.gemini` winning on a name clash; names and descriptions listed, the body loaded on activation; 24 KB per `SKILL.md` body | embedded documentation |
+| Hooks | Exist (messages about JSON hooks and hook actions in the binary); format and events unverified | `strings ~/.gemini/bin/agy` |
+| Permissions | `permission.allow` in `~/.gemini/antigravity-cli/settings.json` pre-approves file writes; format unverified | `strings ~/.gemini/bin/agy` (changelog) |
+| Format check | `agy plugin validate --strict` on a plugin holding the 19 generated rules and the 16 skills: "Validation passed", no warning on rules or skills. The validator checks a plugin "the way the plugin loader reads it": a probe showed it rejects an unknown `trigger` and invalid frontmatter YAML, and warns on a `glob` rule without `globs`, so the unquoted `globs: **/…` value is accepted by the loader's parser | `agy plugin validate`, 2026-12-01 |
+| Observed | With the 80 KB `~/.gemini/GEMINI.md` of ai-rules 0.10 (before this change), Antigravity applied the global rules, reading the truncated file in two parts, and used the skills of `~/.agents/skills/` | the user, 2026-11-30 |
+| Not yet checked | That a `trigger: glob` rule (`shell`) is applied when the agent works on a `.sh` file and not on a `.py` file, and that the five `always_on` rules are in context from the first turn | pending, `TODO.md` R6 |
+
+## How ai-rules uses these capabilities
+
+- **Claude Code** gets the rules through imports and `paths:`, so nothing is generated for it. The pre-tool guard and the permission lists are merged into `settings.json` (spec 0001).
+- **Codex** has no conditional rules and no imports. Its `AGENTS.md` is generated with the core and every scoped rule inlined, each with an "Applies when working on" note. The file is 50 KB, above the 32 KiB default, hence the `project_doc_max_bytes` patch. Reducing it and generating an execution policy are deferred until usage feedback asks for them.
+- **Antigravity** gets one generated file per rule, so it loads the scoped rules on their globs as Claude Code does (spec 0003). `ai-rules verify` enforces the 24,000-byte and 20,000-token limits.

@@ -61,13 +61,6 @@ def test_each_dimension_file_is_titled_with_its_dimension_and_stays_small() -> N
         assert path.stat().st_size <= MAX_DIMENSION_BYTES, stem
 
 
-def test_gemini_template_inlines_every_dimension_file() -> None:
-    template = (REPO_ROOT / "agents" / "gemini" / "GEMINI.src.md").read_text()
-
-    missing = [stem for stem in sorted(_dimension_files()) if f"references/dimensions/{stem}.md" not in template]
-    assert missing == []
-
-
 @pytest.mark.parametrize("dimension", NEW_DIMENSIONS)
 def test_iso_additions_are_present(dimension: str) -> None:
     assert dimension in _table_dimensions()

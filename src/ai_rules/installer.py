@@ -5,10 +5,13 @@ import os
 import re
 import shutil
 import tomllib
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from ai_rules.agent import Agent, ConfigPatch, ConfigValue, Link, SkillDir
+from ai_rules.agent import Agent, ConfigPatch, ConfigValue, Link, RuleFiles, SkillDir
+from ai_rules.generator import RULE_FILE_PREFIX
 from ai_rules.settings_merge import merge_settings, status_settings, unmerge_settings
 
 _BOOL_TOML = {True: "true", False: "false"}
@@ -38,15 +41,22 @@ def _toml_format(value: ConfigValue) -> str:
     return str(value)
 
 
-def _find_link_backup(agent_key: str, name: str) -> Path | None:
-    """Return the most recent backup of *name* from the XDG backup dir."""
-    backup_root = _xdg_backup_dir(agent_key)
-    candidates = sorted(
-        (d / name for d in backup_root.glob("backup-*") if (d / name).exists()),
-        key=lambda p: p.parent.name,
-        reverse=True,
-    )
-    return candidates[0] if candidates else None
+def _find_link_backup(agent_key: str, name: str, former_keys: Sequence[str] = ()) -> Path | None:
+    """Return the most recent backup of *name* from the XDG backup dir.
+
+    The agent's own backups come first; then those kept under each former key
+    of the agent (``gemini`` for Antigravity), in order.
+    """
+    for key in (agent_key, *former_keys):
+        backup_root = _xdg_backup_dir(key)
+        candidates = sorted(
+            (d / name for d in backup_root.glob("backup-*") if (d / name).exists()),
+            key=lambda p: p.parent.name,
+            reverse=True,
+        )
+        if candidates:
+            return candidates[0]
+    return None
 
 
 def _cleanup_backup_dir(backup_dir: Path) -> None:
@@ -56,13 +66,13 @@ def _cleanup_backup_dir(backup_dir: Path) -> None:
 
 
 def _unlink_and_restore(
-    link: Path, label: str, agent_key: str, dry_run: bool, reason: str | None = None
+    link: Path, label: str, agent: Agent, dry_run: bool, reason: str | None = None
 ) -> list[str]:
     """Remove the ai-rules *link* and put back the latest backup of the same name."""
     actions = [f"UNLINK  {label}: {reason}" if reason else f"UNLINK  {label}"]
     if not dry_run:
         link.unlink()
-    backup = _find_link_backup(agent_key, link.name)
+    backup = _find_link_backup(agent.key, link.name, agent.former_keys)
     if backup:
         actions.append(f"RESTORE {label}: from {backup.parent.name}/")
         if not dry_run:
@@ -175,7 +185,60 @@ def _skill_names(source_dir: Path) -> list[str]:
     )
 
 
-def _owned_skill_links(source_dir: Path, target_root: Path) -> list[Path]:
+def _rule_file_names(source_dir: Path) -> list[str]:
+    """Names of the generated rule files in *source_dir*."""
+    if not source_dir.is_dir():
+        return []
+    return sorted(
+        f.name for f in source_dir.glob(f"{RULE_FILE_PREFIX}*.md") if f.is_file()
+    )
+
+
+@dataclass(frozen=True)
+class _LinkDir:
+    """A repository directory whose entries are linked one by one into *target_root*.
+
+    *kind* names an entry in messages (``skill``, ``rule``); *names* lists the
+    entries of *source_dir* to link. Only symlinks pointing into *source_dir*
+    belong to ai-rules: other entries of *target_root* are never touched.
+    """
+
+    source_dir: Path
+    target_root: Path
+    label: str
+    kind: str
+    names: Callable[[Path], list[str]]
+
+
+def _skill_link_dir(repo_root: Path, agent: Agent, skill_dir: SkillDir) -> _LinkDir:
+    return _LinkDir(
+        source_dir=(repo_root / skill_dir.source).resolve(),
+        target_root=_skill_target_root(agent, skill_dir),
+        label=skill_dir.target,
+        kind="skill",
+        names=_skill_names,
+    )
+
+
+def _rule_link_dir(repo_root: Path, agent: Agent, rule_files: RuleFiles) -> _LinkDir:
+    return _LinkDir(
+        source_dir=(repo_root / rule_files.output).resolve(),
+        target_root=agent.install_path / rule_files.target,
+        label=rule_files.target,
+        kind="rule",
+        names=_rule_file_names,
+    )
+
+
+def _link_dirs(repo_root: Path, agent: Agent) -> list[_LinkDir]:
+    """Every directory of the agent linked entry by entry: skills, then rule files."""
+    dirs = [_skill_link_dir(repo_root, agent, skill_dir) for skill_dir in agent.skill_dirs]
+    if agent.rule_files is not None:
+        dirs.append(_rule_link_dir(repo_root, agent, agent.rule_files))
+    return dirs
+
+
+def _owned_links(source_dir: Path, target_root: Path) -> list[Path]:
     """Symlinks in *target_root* that point into *source_dir* (live or dangling)."""
     if not target_root.is_dir() or target_root.is_symlink():
         return []
@@ -187,15 +250,8 @@ def _owned_skill_links(source_dir: Path, target_root: Path) -> list[Path]:
     )
 
 
-def _install_skill_dir(
-    repo_root: Path,
-    agent: Agent,
-    skill_dir: SkillDir,
-    dry_run: bool,
-) -> list[str]:
-    source_dir = (repo_root / skill_dir.source).resolve()
-    target_root = _skill_target_root(agent, skill_dir)
-    label = skill_dir.target
+def _install_link_dir(agent: Agent, link_dir: _LinkDir, dry_run: bool) -> list[str]:
+    source_dir, target_root, label = link_dir.source_dir, link_dir.target_root, link_dir.label
 
     if not source_dir.is_dir():
         return [f"SKIP    {label}: source not found ({source_dir})"]
@@ -204,12 +260,12 @@ def _install_skill_dir(
 
     actions: list[str] = []
     backup_dir: Path | None = None
-    names = _skill_names(source_dir)
+    names = link_dir.names(source_dir)
 
-    for entry in _owned_skill_links(source_dir, target_root):
+    for entry in _owned_links(source_dir, target_root):
         if entry.name in names:
             continue
-        actions.append(f"UNLINK  {label}/{entry.name}: skill removed from repository")
+        actions.append(f"UNLINK  {label}/{entry.name}: {link_dir.kind} removed from repository")
         if not dry_run:
             entry.unlink()
 
@@ -246,33 +302,20 @@ def _install_skill_dir(
     return actions
 
 
-def _remove_skill_dir(
-    repo_root: Path,
-    agent: Agent,
-    skill_dir: SkillDir,
-    dry_run: bool,
-) -> list[str]:
-    source_dir = (repo_root / skill_dir.source).resolve()
-    target_root = _skill_target_root(agent, skill_dir)
-    label = skill_dir.target
+def _remove_link_dir(agent: Agent, link_dir: _LinkDir, dry_run: bool) -> list[str]:
     actions: list[str] = []
-
-    for entry in _owned_skill_links(source_dir, target_root):
-        actions.extend(_unlink_and_restore(entry, f"{label}/{entry.name}", agent.key, dry_run))
+    for entry in _owned_links(link_dir.source_dir, link_dir.target_root):
+        actions.extend(_unlink_and_restore(entry, f"{link_dir.label}/{entry.name}", agent, dry_run))
 
     if not actions:
-        actions.append(f"SKIP    {label}: no skill managed by ai-rules")
+        actions.append(f"SKIP    {link_dir.label}: no {link_dir.kind} managed by ai-rules")
     return actions
 
 
-def _status_skill_dir(
-    repo_root: Path, agent: Agent, skill_dir: SkillDir
-) -> list[tuple[str, str]]:
-    source_dir = (repo_root / skill_dir.source).resolve()
-    target_root = _skill_target_root(agent, skill_dir)
-    label = skill_dir.target
+def _status_link_dir(link_dir: _LinkDir) -> list[tuple[str, str]]:
+    source_dir, target_root, label = link_dir.source_dir, link_dir.target_root, link_dir.label
     results: list[tuple[str, str]] = []
-    names = _skill_names(source_dir)
+    names = link_dir.names(source_dir)
 
     for name in names:
         source = source_dir / name
@@ -287,10 +330,10 @@ def _status_skill_dir(
         else:
             results.append((item, "exists (not a symlink)"))
 
-    for entry in _owned_skill_links(source_dir, target_root):
+    for entry in _owned_links(source_dir, target_root):
         if entry.name not in names:
             results.append(
-                (f"{label}/{entry.name}", "stale (skill removed from repository)")
+                (f"{label}/{entry.name}", f"stale ({link_dir.kind} removed from repository)")
             )
     return results
 
@@ -303,15 +346,15 @@ def _stale_links(repo_root: Path, agent: Agent) -> list[Path]:
 
     Searched in the install dir and its direct sub-directories only (enough
     for ``hooks/``; deeper levels hold transcripts and caches). Linked
-    directories are not entered; skill directories are left to the skill
-    pruning, even when linked as a whole.
+    directories are not entered; skill and rule-file directories are left to
+    their own pruning, even when linked as a whole.
     """
     root = agent.install_path
     if not root.is_dir():
         return []
     repo = repo_root.resolve()
     declared = {root / link.target for link in agent.links}
-    skill_roots = {_skill_target_root(agent, skill_dir) for skill_dir in agent.skill_dirs}
+    link_roots = {link_dir.target_root for link_dir in _link_dirs(repo_root, agent)}
 
     def stale_in(directory: Path) -> list[Path]:
         return [
@@ -319,13 +362,13 @@ def _stale_links(repo_root: Path, agent: Agent) -> list[Path]:
             for entry in directory.iterdir()
             if entry.is_symlink()
             and entry not in declared
-            and entry not in skill_roots
+            and entry not in link_roots
             and entry.resolve().is_relative_to(repo)
         ]
 
     found = stale_in(root)
     for sub in root.iterdir():
-        if sub.is_dir() and not sub.is_symlink() and sub not in skill_roots:
+        if sub.is_dir() and not sub.is_symlink() and sub not in link_roots:
             found.extend(stale_in(sub))
     return sorted(found)
 
@@ -334,7 +377,7 @@ def _prune_stale_links(repo_root: Path, agent: Agent, dry_run: bool) -> list[str
     actions: list[str] = []
     for entry in _stale_links(repo_root, agent):
         label = entry.relative_to(agent.install_path).as_posix()
-        actions.extend(_unlink_and_restore(entry, label, agent.key, dry_run, STALE_LINK_REASON))
+        actions.extend(_unlink_and_restore(entry, label, agent, dry_run, STALE_LINK_REASON))
     return actions
 
 
@@ -383,8 +426,8 @@ def install_agent(
             target.parent.mkdir(parents=True, exist_ok=True)
             target.symlink_to(source)
 
-    for skill_dir in agent.skill_dirs:
-        actions.extend(_install_skill_dir(repo_root, agent, skill_dir, dry_run))
+    for link_dir in _link_dirs(repo_root, agent):
+        actions.extend(_install_link_dir(agent, link_dir, dry_run))
 
     for patch in agent.config_patches:
         target_file = agent.install_path / patch.file
@@ -417,12 +460,12 @@ def remove_agent(
             actions.append(f"SKIP    {link.target}: not managed by ai-rules")
             continue
 
-        actions.extend(_unlink_and_restore(target, link.target, agent.key, dry_run))
+        actions.extend(_unlink_and_restore(target, link.target, agent, dry_run))
 
     actions.extend(_prune_stale_links(repo_root, agent, dry_run))
 
-    for skill_dir in agent.skill_dirs:
-        actions.extend(_remove_skill_dir(repo_root, agent, skill_dir, dry_run))
+    for link_dir in _link_dirs(repo_root, agent):
+        actions.extend(_remove_link_dir(agent, link_dir, dry_run))
 
     for patch in agent.config_patches:
         target_file = agent.install_path / patch.file
@@ -506,7 +549,7 @@ def status_skill_dirs(repo_root: Path, agent: Agent) -> list[tuple[str, str]]:
     """Return the deployment status of every skill declared for an agent."""
     results: list[tuple[str, str]] = []
     for skill_dir in agent.skill_dirs:
-        results.extend(_status_skill_dir(repo_root, agent, skill_dir))
+        results.extend(_status_link_dir(_skill_link_dir(repo_root, agent, skill_dir)))
     return results
 
 
@@ -531,6 +574,8 @@ def status_agent(repo_root: Path, agent: Agent) -> list[tuple[str, str]]:
         for entry in _stale_links(repo_root, agent)
     )
     results.extend(status_skill_dirs(repo_root, agent))
+    if agent.rule_files is not None:
+        results.extend(_status_link_dir(_rule_link_dir(repo_root, agent, agent.rule_files)))
 
     for patch in agent.config_patches:
         target_file = agent.install_path / patch.file

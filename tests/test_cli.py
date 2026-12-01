@@ -60,19 +60,12 @@ flat_source        = "agents/codex/AGENTS.src.md"
   key   = "project_doc_max_bytes"
   value = 131072
 
-[agents.gemini]
-name             = "Gemini"
-entry_point      = "agents/gemini/GEMINI.md"
-install_dir      = "{install_root}/gemini"
-supports_imports = true
-
-  [[agents.gemini.links]]
-  source = "agents/gemini/GEMINI.md"
-  target = "GEMINI.md"
-
-  [[agents.gemini.links]]
-  source = "rules"
-  target = "rules"
+[agents.antigravity]
+name             = "Antigravity"
+install_dir      = "{install_root}/antigravity"
+supports_imports = false
+former_keys      = ["gemini"]
+rule_files       = {{ output = "agents/antigravity/rules", target = "config/rules" }}
 """
 
 
@@ -121,7 +114,7 @@ def test_list_shows_all_agents(repo: Path) -> None:
     assert result.exit_code == 0
     assert "claude" in result.output
     assert "codex" in result.output
-    assert "gemini" in result.output
+    assert "antigravity" in result.output
 
 
 def test_list_labels_import_mode(repo: Path) -> None:
@@ -140,7 +133,7 @@ def test_status_all_agents_not_installed(repo: Path) -> None:
     assert result.exit_code == 0
     assert "[claude]" in result.output
     assert "[codex]" in result.output
-    assert "[gemini]" in result.output
+    assert "[antigravity]" in result.output
     assert "not installed" in result.output
 
 
@@ -149,7 +142,7 @@ def test_status_single_agent(repo: Path) -> None:
     assert result.exit_code == 0
     assert "[codex]" in result.output
     assert "[claude]" not in result.output
-    assert "[gemini]" not in result.output
+    assert "[antigravity]" not in result.output
 
 
 def test_status_shows_ok_after_install(repo: Path) -> None:
@@ -217,7 +210,6 @@ def test_install_all_agents_creates_symlinks(repo: Path, tmp_path: Path) -> None
     assert "Done." in result.output
     assert (tmp_path / "install" / "claude" / "CLAUDE.md").is_symlink()
     assert (tmp_path / "install" / "codex" / "AGENTS.md").is_symlink()
-    assert (tmp_path / "install" / "gemini" / "GEMINI.md").is_symlink()
 
 
 def test_install_single_agent(repo: Path, tmp_path: Path) -> None:
@@ -258,7 +250,6 @@ def test_remove_all_agents_unlinks(repo: Path, tmp_path: Path) -> None:
     assert "Done." in result.output
     assert not (tmp_path / "install" / "claude" / "CLAUDE.md").exists()
     assert not (tmp_path / "install" / "codex" / "AGENTS.md").exists()
-    assert not (tmp_path / "install" / "gemini" / "GEMINI.md").exists()
 
 
 def test_remove_single_agent(repo: Path, tmp_path: Path) -> None:
@@ -297,7 +288,6 @@ def test_generate_skips_native_import_agents(repo: Path) -> None:
     result = invoke(["generate"], repo)
     assert result.exit_code == 0
     assert "claude" not in result.output
-    assert "gemini" not in result.output
 
 
 def test_generate_dry_run_writes_nothing(repo: Path, tmp_path: Path) -> None:
@@ -475,3 +465,170 @@ def test_log_dir_overrides_log_directory(repo: Path, tmp_path: Path) -> None:
 def test_error_when_no_repo_found(tmp_path: Path) -> None:
     result = RUNNER.invoke(app, ["list"], env={"AI_RULES_HOME": str(tmp_path)})
     assert result.exit_code == 1
+
+
+# ---------------------------------------------------------------------------
+# Antigravity rule files (spec 0003, A2, M4)
+# ---------------------------------------------------------------------------
+
+ANTIGRAVITY_RULES = Path("agents") / "antigravity" / "rules"
+
+
+@pytest.fixture()
+def repo_without_rule_files(repo: Path) -> Path:
+    """The fixture repo before any Antigravity rule file was generated."""
+    shutil.rmtree(repo / ANTIGRAVITY_RULES, ignore_errors=True)
+    return repo
+
+
+def _expected_rule_names(repo: Path) -> list[str]:
+    return sorted(f"ai-rules-{p.name}" for d in ("core", "rules") for p in (repo / d).glob("*.md"))
+
+
+def test_generate_writes_antigravity_rule_files(repo: Path) -> None:
+    result = invoke(["generate"], repo)
+
+    assert result.exit_code == 0
+    assert "generated agents/antigravity/rules/" in result.output
+    output = repo / ANTIGRAVITY_RULES
+    assert sorted(p.name for p in output.iterdir()) == _expected_rule_names(repo)
+
+
+def test_generate_antigravity_alone(repo: Path) -> None:
+    result = invoke(["generate", "antigravity"], repo)
+
+    assert result.exit_code == 0
+    assert (repo / ANTIGRAVITY_RULES / "ai-rules-shell.md").exists()
+    assert "agents/codex/AGENTS.md" not in result.output
+
+
+def test_generate_dry_run_writes_no_rule_file(repo_without_rule_files: Path) -> None:
+    repo = repo_without_rule_files
+    result = invoke(["generate", "--dry-run", "antigravity"], repo)
+
+    assert result.exit_code == 0
+    assert "[dry-run] would generate agents/antigravity/rules/" in result.output
+    assert not (repo / ANTIGRAVITY_RULES).exists()
+
+
+def test_generate_reports_a_deleted_orphan(repo: Path) -> None:
+    output = repo / ANTIGRAVITY_RULES
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "ai-rules-gone.md").write_text("old\n")
+
+    result = invoke(["generate", "antigravity"], repo)
+
+    assert "deleted ai-rules-gone.md" in result.output
+    assert not (output / "ai-rules-gone.md").exists()
+
+
+def test_update_regenerates_rule_files(repo: Path) -> None:
+    invoke(["generate", "antigravity"], repo)
+    (repo / "rules" / "shell.md").write_text('---\npaths:\n  - "**/*.sh"\n---\n# Shell\n\nUpdated.\n')
+
+    result = invoke(["update", "antigravity"], repo)
+
+    assert result.exit_code == 0
+    assert "regenerated agents/antigravity/rules/" in result.output
+    assert "Updated." in (repo / ANTIGRAVITY_RULES / "ai-rules-shell.md").read_text()
+
+
+def test_update_dry_run_does_not_regenerate_rule_files(repo_without_rule_files: Path) -> None:
+    repo = repo_without_rule_files
+    result = invoke(["update", "--dry-run", "antigravity"], repo)
+
+    assert "[dry-run] would regenerate agents/antigravity/rules/" in result.output
+    assert not (repo / ANTIGRAVITY_RULES).exists()
+
+
+def test_list_shows_generated_rule_files(repo: Path) -> None:
+    result = invoke(["list"], repo)
+
+    line = next(line for line in result.output.splitlines() if "antigravity" in line)
+    assert "generated rule files" in line
+
+
+def test_install_gemini_is_an_unknown_agent(repo: Path) -> None:
+    result = invoke(["install", "gemini"], repo)
+
+    assert result.exit_code == 1
+    assert "unknown agent 'gemini'" in result.output
+    assert "antigravity" in result.output
+
+
+# ---------------------------------------------------------------------------
+# verify: rule files and skills (spec 0003, V1-V5)
+# ---------------------------------------------------------------------------
+
+SKILLS_FOR_TWO_AGENTS = """
+  [[agents.codex.skill_dirs]]
+  source = "skills"
+  target = "skills"
+
+  [[agents.antigravity.skill_dirs]]
+  source = "skills"
+  target = "config/skills"
+"""
+
+
+def _broken_skill(repo: Path) -> None:
+    skill = repo / "skills" / "ai-rules-broken"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("---\nname: ai-rules-broken\n---\n# Broken\n")
+
+
+def _with_skills_for_two_agents(repo: Path) -> None:
+    toml = repo / "agents.toml"
+    toml.write_text(toml.read_text() + SKILLS_FOR_TWO_AGENTS)
+
+
+def test_verify_checks_antigravity_rule_files(repo: Path) -> None:
+    invoke(["generate"], repo)
+    result = invoke(["verify", "antigravity"], repo)
+    assert result.exit_code == 0
+    assert "OK      agents/antigravity/rules/" in result.output
+
+
+def test_verify_fails_on_a_stale_rule_file(repo: Path) -> None:
+    invoke(["generate"], repo)
+    (repo / "rules" / "shell.md").write_text('---\npaths:\n  - "**/*.sh"\n---\n# Shell\n\nChanged.\n')
+
+    result = invoke(["verify"], repo)
+
+    assert result.exit_code == 1
+    assert "FAIL    agents/antigravity/rules/: ai-rules-shell.md: out of date" in result.output
+
+
+def test_verify_fails_on_a_broken_skill(repo: Path) -> None:
+    invoke(["generate"], repo)
+    _with_skills_for_two_agents(repo)
+    _broken_skill(repo)
+
+    result = invoke(["verify", "antigravity"], repo)
+
+    assert result.exit_code == 1
+    assert "FAIL    skills/ai-rules-broken:" in result.output
+
+
+def test_verify_reports_a_broken_skill_once_for_several_agents(repo: Path) -> None:
+    invoke(["generate"], repo)
+    _with_skills_for_two_agents(repo)
+    _broken_skill(repo)
+
+    result = invoke(["verify"], repo)
+
+    assert result.exit_code == 1
+    assert result.output.count("FAIL    skills/ai-rules-broken:") == 1
+
+
+def test_verify_with_a_key_checks_only_that_agent(repo: Path) -> None:
+    invoke(["generate"], repo)
+    (repo / "rules" / "shell.md").write_text('---\npaths:\n  - "**/*.sh"\n---\n# Shell\n\nChanged.\n')
+    _with_skills_for_two_agents(repo)
+    _broken_skill(repo)
+
+    result = invoke(["verify", "claude"], repo)
+
+    assert result.exit_code == 0
+    assert "agents/antigravity/rules/" not in result.output
+    assert "skills/" not in result.output

@@ -158,7 +158,7 @@ Expected outcome: always-on context drops from ~65 KB to ≤ 13 KB (core + boots
 - [x] Codex: native skills — each skill is a symlink into `~/.agents/skills/ai-rules-<name>/` (Codex follows symlinked skill folders); no skill index needed in the flat file; confirmed in Codex (`/skills`, `$ai-rules` filter)
   - [x] Keep descriptions ≤ 300 characters: the initial skills list is capped at 2 % of the context window (8,000 characters if unknown) and descriptions are shortened first
   - [ ] Optional `agents/openai.yaml` per skill: set `policy.allow_implicit_invocation: false` for manual-only skills (e.g. `releasing`): with the first manual-only skill (Phase 4)
-- [ ] Antigravity: native skills — deploy to `~/.gemini/config/skills/ai-rules-<name>/` (see Phase 6)
+- [x] Antigravity: native skills — deployed to `~/.gemini/config/skills/ai-rules-<name>/` (0.11.0, Phase 6)
 - [x] Namespace all skills: folder and `name` carry the `ai-rules-` prefix (enforced by `skills verify`); plugin skills are namespaced by Claude Code anyway, the prefix protects against same-named personal or project skills
 - [x] **Transition skills**: port existing rules as skills, wording unchanged (no rewrite), so Phase 3 can unload them without a behavior gap; a parity test keeps each skill identical to its rule while both exist:
   - `ai-rules-starting-a-project` (from `editor`, project-start parts of `docs` and `security`: `.editorconfig`, mandatory files, `.gitignore`; a `paths:` rule cannot trigger on a missing file)
@@ -169,7 +169,7 @@ Expected outcome: always-on context drops from ~65 KB to ≤ 13 KB (core + boots
 
 **Known cost until Phase 3:** the transition skills duplicate rules that are still loaded at launch. The listing costs about 0.3k tokens (measured, `docs/metrics/0.7.0.md`); invoking a skill adds its text on top of the same text already in context (worst case `ai-rules-quality-dimensions` with its reference, about +3.2k). Accepted for the additive 0.7.0, bounded to the 0.7.0 → 0.8.0 window and guarded by the parity test.
 
-**Acceptance:** `ai-rules install claude` deploys skills; `/skills` (or equivalent) lists them; `remove` cleans only ai-rules skills; the four transition skills reproduce the content of the rules they come from (no text change). (met for Claude Code and Codex; Antigravity follows in Phase 6).
+**Acceptance:** `ai-rules install claude` deploys skills; `/skills` (or equivalent) lists them; `remove` cleans only ai-rules skills; the four transition skills reproduce the content of the rules they come from (no text change). (met for Claude Code and Codex; Antigravity in 0.11.0, Phase 6).
 
 ---
 
@@ -247,64 +247,38 @@ Explicitly **not** adopted (or deferred):
 
 ---
 
-### Phase 6 — Cross-agent parity (0.11.0)
+### Phase 6 — Cross-agent parity (0.11.0, part)
 
 **Goal:** keep Codex and Antigravity first-class without carrying Claude's full context.
 
-- [ ] Record per-agent capabilities (instructions, conditional rules, skills, hooks, permissions) in `docs/agents-capabilities.md`
+Scope of 0.11.0 decided on 2026-12-01 (spec `docs/specs/0003-antigravity-agent.md`): the capabilities document, the Antigravity agent and the extended `verify`. The permission and Codex items wait for usage feedback: none asks for them yet, and the one Codex note collected (an edit outside the requested `.private/` file) is not something an execution policy stops.
 
-#### Antigravity (replaces Gemini)
+- [x] Record per-agent capabilities (instructions, conditional rules, skills, hooks, permissions, limits) in `docs/agents-capabilities.md`, each fact with the agent version and its source
 
-- [ ] Replace the `gemini` agent with `antigravity` (Gemini CLI sunset for individual tiers on 2026-06-18; keep `gemini` only behind an opt-in flag for enterprise/API-key users)
-  - Stop managing `~/.gemini/GEMINI.md` (written by the Antigravity IDE "+ Global" action)
-  - Generate modular global rules into `~/.gemini/config/rules/ai-rules-<name>.md` as regular files (no symlinks), tracked in `$XDG_STATE_HOME/ai-rules/state/antigravity.json` for `remove`
-  - Generator maps layers to the required `trigger` frontmatter:
-    ```yaml
-    ---
-    trigger: glob
-    description: Shell script conventions (strict mode, shellcheck, traps)
-    globs: ["**/*.sh", "**/*.bash", "bin/**", "scripts/**"]
-    ---
-    ```
-    core → `always_on`, scoped rules → `glob` (from `paths:`), on-demand rules → `model_decision`
-  - Never rely on `@./file` imports (non-eager in Antigravity); use `@[label](path)` only if inlining is required
-  - Deploy skills to `~/.gemini/config/skills/ai-rules-<name>/` after validating Claude-style `SKILL.md` compatibility
-  - `verify`: fail if any generated rule exceeds 24,000 bytes or if `always_on` rules exceed the 20,000-token aggregate budget
-  - `update`: migrate existing installs (remove legacy `~/.gemini/GEMINI.md` and `~/.gemini/rules` symlinks owned by ai-rules, restore backups)
+#### Antigravity (replaces Gemini) — done in 0.11.0
 
-#### Codex
+- [x] Replace the `gemini` agent with `antigravity` (Gemini CLI no longer available to individual accounts); no opt-in `gemini` kept (decided 2026-12-01: not used, 80 KB file nobody reads)
+  - `~/.gemini/GEMINI.md` no longer managed; `ai-rules update` removes the former link and restores a backup kept under the `gemini` key (`former_keys`)
+  - One rule per `core/` and `rules/` file, generated into `agents/antigravity/rules/ai-rules-<name>.md` (committed, checked by `verify`) and linked one by one into `~/.gemini/config/rules/` (not regular files at install time: same model as Codex, `git pull` updates them)
+  - Frontmatter: core → `trigger: always_on`; scoped rules → `trigger: glob`, `description` from the first heading, `globs` from `paths:` as **one comma-separated string** (braces expanded, each pattern anchored with `**/`, since Antigravity matches absolute paths); no rule needs `model_decision`
+  - Skills linked into `~/.gemini/config/skills/` (Antigravity also reads `~/.agents/skills/`; `~/.gemini` wins on a name clash)
+  - `verify` fails on a rule over 24,000 bytes or always-on rules over 20,000 tokens
+  - [ ] Manual check in `agy` (glob rule applied on a matching file only): pending, `TODO.md` R6; `agy plugin validate --strict` already accepts the 19 rules and 16 skills
 
-- [ ] Flat `~/.codex/AGENTS.md` generated from `core/` only (no imports supported, one global file read)
-- [ ] Re-check whether `project_doc_max_bytes` applies to the global file (current source applies it to project files only); drop the config patch if confirmed, keep migration in `remove`
-- [ ] Generate execution policy `~/.codex/rules/ai-rules.rules` (never touch `default.rules`, written by the TUI) from the same source as the Claude permission lists:
-  ```python
-  prefix_rule(
-      pattern = ["git", "push"],
-      decision = "prompt",
-      justification = "ai-rules: pushes require explicit approval",
-      match = [["git", "push", "origin", "main"]],
-  )
-  prefix_rule(
-      pattern = ["git", "commit"],
-      decision = "prompt",
-      justification = "ai-rules: commits require explicit approval (commits.md)",
-  )
-  prefix_rule(
-      pattern = ["git", "reset", "--hard"],
-      decision = "forbidden",
-      justification = "ai-rules: irreversible, confirm manually",
-  )
-  ```
-  - CI: run `codex execpolicy check --pretty --rules agents/codex/ai-rules.rules -- <cmd>` against a fixture list of allowed/blocked commands
+#### Codex — after 0.11.0
+
+- [ ] Reduce the flat `~/.codex/AGENTS.md` to 32 KiB (today 50 KB: core and every scoped rule inlined; Codex has no conditional rules); re-check whether `project_doc_max_bytes` applies to the global file (the documentation does not say), drop the config patch if it does not, keep migration in `remove`
+- [ ] Execution policy `~/.codex/rules/ai-rules.rules` (never touch `default.rules`, written by the interface) generated from the same source as the Claude permission lists; rules are experimental in Codex (`prefix_rule`, decisions `allow`, `prompt`, `forbidden`)
+  - CI: `codex execpolicy check --pretty --rules agents/codex/ai-rules.rules -- <cmd>` against a fixture list of allowed and blocked commands
 
 #### Shared
 
-- [ ] Single permission source: `permissions.toml` (allow / ask / deny) → generated Claude `settings` fragment + Codex `.rules`; Antigravity when a permission mechanism is documented
-- [ ] Generator modes per agent in `agents.toml`: `skills = "native" | "index" | "inline"`
-- [ ] Embed a rules version header in generated flat files (ex-TODO) for traceability
-- [ ] `verify` extended to skills and scoped-rules outputs for every agent
+- [ ] Single permission source `permissions.toml` (allow / ask / deny) → Claude `settings` fragment + Codex `.rules`; Antigravity once its `permission.allow` format is documented (after 0.11.0)
+- [x] Generator modes per agent: native imports (Claude Code), flat file (Codex), rule files (Antigravity), declared in `agents.toml` (`entry_point`, `flat_source`, `rule_files`) rather than a `skills = "native" | "index" | "inline"` key: every agent now has native skills
+- [x] Provenance header in generated files, without a version (with symlinks the file read is the repository's; a version would change every generated file at each bump)
+- [x] `verify` extended to skills and Antigravity rule outputs, every agent by default
 
-**Acceptance:** `ai-rules verify` green for Claude, Codex and Antigravity; Codex flat file ≤ 32 KiB; generated Antigravity rules within 24,000 bytes each and 20,000 tokens for `always_on`.
+**Acceptance (0.11.0):** `ai-rules verify` green for Claude Code, Codex and Antigravity (met); generated Antigravity rules within 24,000 bytes each and 20,000 tokens for `always_on` (met: largest 6.2 KB, always-on ~4.0k tokens). Codex flat file ≤ 32 KiB: moved after 0.11.0 with the Codex items.
 
 ---
 
@@ -343,7 +317,7 @@ Explicitly **not** adopted (or deferred):
 | 0.8.0 | Phase 3 — core + scoped rules, size budgets | Yes (layout change) |
 | 0.9.0 | Phase 4 — process skills | No |
 | 0.10.0 | Phase 5 part A — pre-tool guard (part B pending usage data) | No |
-| 0.11.0 | Phase 6 — cross-agent parity; `ai-rules finish` and `release` (spec 0002, outside the phases) | Yes (gemini agent replaced by antigravity; migration automatic) |
+| 0.11.0 | Phase 6 part — Antigravity agent, capabilities document, extended `verify` (spec 0003); `ai-rules finish` and `release` (spec 0002, outside the phases) | Yes (gemini agent replaced by antigravity; migration by `ai-rules update`) |
 | 1.0.0 | Phase 7 gate passed, docs complete | — |
 
 Each phase follows the strict profile: one PR per phase item, merge commit, CI green, release commit bumps `VERSION` only.

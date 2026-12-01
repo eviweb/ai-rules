@@ -286,7 +286,7 @@ Options: `--commit` (tag another commit than the head of the remote base), `--ba
 - Migration from 0.9.x: run `ai-rules update` to link the pre-tool guard and register it in `~/.claude/settings.json`.
 - Migration from 0.8.x: run `ai-rules update` to link the twelve new skills; `rules/release.md` disappears with the `rules/` link, and release notes are extracted with `skills/ai-rules-releasing/scripts/extract-changelog.sh` instead of `scripts/extract-changelog.sh`.
 - Migration from 0.7.x: run `ai-rules update`. The `~/.claude/core` (0.8.0-dev builds only), `~/.gemini/core` and `~/.gemini/rules` links are not used; since 0.10.0, `ai-rules update` removes them as stale links.
-- Migration from 0.10.x (breaking): the `gemini` agent is replaced by `antigravity`. Run `ai-rules update`: it removes the `~/.gemini/GEMINI.md` link (restoring a backed-up `GEMINI.md` if there is one), links the rules into `~/.gemini/config/rules/` and the skills into `~/.gemini/config/skills/`. `ai-rules install gemini` now fails as an unknown agent.
+- Migration from 0.10.x (breaking): the `gemini` agent is replaced by `antigravity`. Run `ai-rules update`: it removes the `~/.gemini/GEMINI.md` link (restoring a backed-up `GEMINI.md` if there is one), links the rules into `~/.gemini/config/rules/` and the skills into `~/.gemini/config/skills/`. `ai-rules install gemini` now fails as an unknown agent, and an unknown agent key exits with code 2 instead of 1.
 
 ### Codex: a generated flat file
 

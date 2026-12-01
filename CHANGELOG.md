@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `ai-rules-finishing-a-branch` checks the selection with `ai-rules finish --dry-run`, then gives the user one line, `ai-rules finish <paths>`, with the PR body in `.private/PR_BODY.md`; the command block stays as the fallback (another forge, no `ai-rules`). `ai-rules-releasing` has the agent write both the release notes and the tag message for every release, then gives `ai-rules release X.Y.Z` in a message of its own after the release PR is merged; its fallback checks `HEAD` against the remote `main` and `VERSION` (prints `OK: <sha>`) before tagging that SHA in a second block, never in the same block as the merge
+
 ### Added
 
 - `ai-rules finish [PATHS]...` (spec `docs/specs/0002-finish-and-release-commands.md`): commits, pushes, opens the pull request, waits for the checks, merges with a merge commit, updates the base and deletes the branch, in any GitHub project, in place of the pasted command block. Paths are files or directories (`.` for every change, ignored files never taken), with `--modified-only` (tracked files only) and `--except <path>` (repeatable); the summary lists the selected files. Preconditions are checked before any change, a summary is confirmed once (`--yes` to skip; no terminal and no `--yes` stops), and each step is checked against git or the GitHub API afterwards: a `git pull` that leaves the base behind the remote stops the command instead of letting the next step run on the wrong commit. Running the command again resumes, since finished steps report `done`; after a failure or Ctrl-C the exact command is printed (`To resume: ai-rules finish --branch <branch> …`). In a terminal, each step shows a spinner while it runs and its status in colour when it ends; the checks step shows the counts of pending, passed and failed checks and the elapsed time (`--no-color` and `NO_COLOR` honoured, plain lines without a terminal and in the log). `--dry-run` lists the steps and commands. Nothing is forced. Exit codes 0, 1 (step failed), 2 (precondition), 3 (cancelled), 130 (Ctrl-C, rerun to resume)

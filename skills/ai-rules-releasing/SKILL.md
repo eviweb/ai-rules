@@ -28,54 +28,55 @@ A release turns `[Unreleased]` into a published version. Every step that publish
 
 ## 4. Release and tag messages
 
-- Before any release action, draft a detailed release message covering: summary of changes, breaking changes (if any), migration steps (if any), notable fixes. Write it to `.private/RELEASE_MESSAGE` (create if absent, overwrite if present) and present it to the user for review before using it in the platform release.
-- Write the tag message to `.private/TAGGING_MESSAGE`: the version and the release summary in a few lines.
+The agent writes both messages, from the sources it judges right (the `CHANGELOG.md` section, which [`scripts/extract-changelog.sh`](scripts/extract-changelog.sh) in this skill's folder extracts, the commits, the pull requests), and presents them to the user for review before any release action:
+
+- `.private/RELEASE_MESSAGE`: the release notes, covering the summary of changes, breaking changes and migration steps (if any), notable fixes.
+- `.private/TAGGING_MESSAGE`: the version and the release summary in a few lines.
+- Both files are rewritten for every release (create if absent, overwrite if present): a file left from the previous release would be published.
 - No attribution line in release and tag messages (see `core/commits.md`).
 
-## 5. Tag
+## 5. Tag and publish
 
 - Tag format: `X.Y.Z` (no `v` prefix), must match the content of `VERSION`.
-- Tag only the release commit once it is on `main` and CI is green on it (`core/git.md`): after the merge, `git checkout main`, `git pull`, and check `cat VERSION` and the CI status of `HEAD`.
-- Annotated, signed when the user signs commits; push only after user confirmation:
+- Tag only the release commit once it is on `main` and CI is green on it (`core/git.md`), never in the same block as the merge: a `git pull` that fails without stopping the next commands leaves the tag on the previous commit.
+- **On GitHub with `ai-rules` installed**: once the release pull request is merged, check with `ai-rules release X.Y.Z --dry-run`, then give the user, in a message of its own:
 
 ```bash
-git tag -s X.Y.Z -F .private/TAGGING_MESSAGE    # -a instead of -s without a signing key
-git push <remote> X.Y.Z
+ai-rules release X.Y.Z
 ```
 
-## 6. Platform release
-
-Create the platform release **after** the tag has been pushed, with the corresponding `CHANGELOG.md` section as notes, extracted by [`scripts/extract-changelog.sh`](scripts/extract-changelog.sh) from this skill's folder (it reads `CHANGELOG.md` in the current directory).
-
-GitHub:
+  It checks that `HEAD`, the local `main` and the remote `main` are one commit whose `VERSION` holds `X.Y.Z`, waits for its CI, tags that exact commit (signed when a signing key is configured) with `.private/TAGGING_MESSAGE`, pushes the tag, checks it through the GitHub API and publishes the release with `.private/RELEASE_MESSAGE` (`--verify-tag`). If it stops, fix the cause and give the `To resume:` line it printed.
+- **Otherwise**, two blocks. First the check, which must print `OK`:
 
 ```bash
-gh release create X.Y.Z \
-  --title "X.Y.Z" \
-  --notes-file <(<skill-dir>/scripts/extract-changelog.sh X.Y.Z) \
-  --verify-tag \
-  --latest
+git checkout main
+git pull <remote> main
+sha=$(git rev-parse HEAD)
+test "$sha" = "$(git ls-remote <remote> refs/heads/main | cut -f1)" && test "$(git show "$sha":VERSION)" = "X.Y.Z" && echo "OK: $sha"
 ```
 
-Forgejo, with the `tea` CLI (https://gitea.com/gitea/tea):
+  Then, only after `OK`, the tag on that SHA (annotated, signed when the user signs commits), pushed after user confirmation, and the platform release:
 
 ```bash
-tea releases create \
-  --tag X.Y.Z \
-  --title "X.Y.Z" \
-  --note "$(<skill-dir>/scripts/extract-changelog.sh X.Y.Z)"
+git tag -s X.Y.Z -F .private/TAGGING_MESSAGE <sha>    # -a instead of -s without a signing key
+git push <remote> refs/tags/X.Y.Z
+gh release create X.Y.Z --title "X.Y.Z" --notes-file .private/RELEASE_MESSAGE --verify-tag --latest
 ```
 
-Without `tea`, the REST endpoint is `POST https://<forgejo-host>/api/v1/repos/<owner>/<repo>/releases` with `tag_name`, `name`, `body`, `draft` and `prerelease`, and a token from the environment (`Authorization: token $FORGEJO_TOKEN`), never written in a file or a command line that gets saved.
+  Forgejo, with the `tea` CLI (https://gitea.com/gitea/tea), instead of `gh release create`:
 
-Use the release message of step 4 instead of the extracted notes when the user prefers it.
+```bash
+tea releases create --tag X.Y.Z --title "X.Y.Z" --note "$(cat .private/RELEASE_MESSAGE)"
+```
 
-## 7. Artifacts
+  Without `tea`, the REST endpoint is `POST https://<forgejo-host>/api/v1/repos/<owner>/<repo>/releases` with `tag_name`, `name`, `body`, `draft` and `prerelease`, and a token from the environment (`Authorization: token $FORGEJO_TOKEN`), never written in a file or a command line that gets saved.
+
+## 6. Artifacts
 
 - Package and attach release artifacts if applicable (e.g. `.tar.gz` archive), with their checksums.
-- GitHub: add artifact paths as additional arguments to `gh release create`.
+- GitHub: add artifact paths as additional arguments to `gh release create`; after `ai-rules release`, attach them with `gh release upload X.Y.Z <files>`.
 - Forgejo: use `tea releases assets create` or the API endpoint `POST /repos/{owner}/{repo}/releases/{id}/assets`.
 
-## 8. Open the next version
+## 7. Open the next version
 
-In the first commit after the release, set `VERSION` to the next planned version with the `-dev` suffix (`X.Y.Z-dev`, `rules/versioning.md`), on its own branch in the strict profile. Then check that the release page, the tag and `VERSION` agree, and propose cleaning `.private/RELEASE_MESSAGE` and `.private/TAGGING_MESSAGE`.
+In the first commit after the release, set `VERSION` to the next planned version with the `-dev` suffix (`X.Y.Z-dev`, `rules/versioning.md`), on its own branch in the strict profile, finished like any branch (`ai-rules-finishing-a-branch`, `ai-rules finish`). Then check that the release page, the tag and `VERSION` agree, and propose cleaning `.private/RELEASE_MESSAGE` and `.private/TAGGING_MESSAGE`.

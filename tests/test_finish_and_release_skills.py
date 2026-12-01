@@ -74,3 +74,38 @@ def test_versioning_points_to_the_releasing_skill() -> None:
 
     assert "`ai-rules-releasing`" in text
     assert "release.md" not in text
+
+
+def test_finishing_gives_ai_rules_finish_after_a_dry_run_and_keeps_the_block_as_fallback() -> None:
+    text = FINISHING.read_text()
+
+    assert "ai-rules finish --dry-run <paths>" in text
+    assert "ai-rules finish <paths>" in text
+    assert "`.private/PR_BODY.md`" in text
+    assert "`To resume:`" in text
+    assert text.index("ai-rules finish <paths>") < text.index("git push -u <remote> <branch>")
+
+
+def test_releasing_has_the_agent_write_both_messages_for_every_release() -> None:
+    text = RELEASING.read_text()
+
+    assert "The agent writes both messages" in text
+    assert "rewritten for every release" in text
+
+
+def test_releasing_gives_ai_rules_release_in_its_own_message_after_a_dry_run() -> None:
+    text = RELEASING.read_text()
+
+    assert "ai-rules release X.Y.Z --dry-run" in text
+    assert "in a message of its own" in text
+    assert "never in the same block as the merge" in text
+
+
+def test_releasing_fallback_checks_head_and_version_then_tags_the_explicit_sha() -> None:
+    text = RELEASING.read_text()
+
+    assert '&& echo "OK: $sha"' in text
+    assert "git tag -s X.Y.Z -F .private/TAGGING_MESSAGE <sha>" in text
+    assert "git push <remote> refs/tags/X.Y.Z" in text
+    assert "--notes-file .private/RELEASE_MESSAGE" in text
+    assert text.index('echo "OK: $sha"') < text.index("git tag -s X.Y.Z")

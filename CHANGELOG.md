@@ -27,6 +27,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `core/language.md`: the agent addresses the user the way the user addresses it, informal or formal (in French, `tu` or `vous`); Codex used the formal form with a user who wrote informally
 - `ai-rules-finishing-a-branch` checks the selection with `ai-rules finish --dry-run`, then gives the user one line, `ai-rules finish <paths>`, with the PR body in `.private/PR_BODY.md`; the command block stays as the fallback (another forge, no `ai-rules`). `ai-rules-releasing` has the agent write both the release notes and the tag message for every release, then gives `ai-rules release X.Y.Z` in a message of its own after the release PR is merged; its fallback checks `HEAD` against the remote `main` and `VERSION` (prints `OK: <sha>`) before tagging that SHA in a second block, never in the same block as the merge
 
+### Fixed
+
+- `ai-rules finish`: a selected file already deleted with `git rm` no longer stops the commit step with `fatal: pathspec … did not match any files`; `git add` gets only the files it can still add, and is skipped when none is left
+
 ## [0.10.0] - 2026-11-30
 
 Roadmap R5a: safety hook. A `PreToolUse` guard for Claude Code blocks the destructive commands the permission rules miss and holds the agent to the commit workflow; `ai-rules` now prunes the links it no longer declares; `rules/docs.md` is 2.8 KB lighter. Run `ai-rules update` after upgrading to link and register the guard.

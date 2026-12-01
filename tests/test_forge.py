@@ -6,6 +6,7 @@ import pytest
 
 from ai_rules.forge import (
     RepoContext,
+    addable_paths,
     check_states,
     find_pull_request,
     parse_remote_url,
@@ -77,6 +78,18 @@ def test_context_fails_outside_a_git_repository(project: Project) -> None:
 def test_run_raises_step_failed_with_command_and_stderr(project: Project) -> None:
     with pytest.raises(StepFailed, match=r"git rev-parse nope(.|\n)*nope"):
         run(["git", "rev-parse", "nope"], project.path)
+
+
+def test_addable_paths_drops_a_staged_deletion_and_keeps_an_unstaged_one(project: Project) -> None:
+    (project.path / "a.md").write_text("a\n")
+    (project.path / "b.md").write_text("b\n")
+    project.git("add", "a.md", "b.md")
+    project.git("commit", "-q", "-m", "chore: add a and b")
+    project.git("rm", "-q", "a.md")
+    (project.path / "b.md").unlink()
+    (project.path / "new.md").write_text("new\n")
+
+    assert addable_paths(context(project), ("a.md", "b.md", "new.md")) == ["b.md", "new.md"]
 
 
 def test_remote_ref_sha_reads_the_remote_not_the_tracking_ref(project: Project) -> None:

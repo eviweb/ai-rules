@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from ai_rules.forge import (
     PullRequest,
     RepoContext,
+    addable_paths,
     changed_paths,
     commands_runner,
     check_states,
@@ -195,7 +196,9 @@ def finish_steps(
 
     # commit
     def commit_commands() -> list[list[str]]:
-        return [["git", "add", "--", *plan.files], ["git", "commit", "-s", "-F", COMMIT_MESSAGE]]
+        to_add = addable_paths(ctx, plan.files)  # a deletion already staged needs no git add
+        add = [["git", "add", "--", *to_add]] if to_add else []
+        return [*add, ["git", "commit", "-s", "-F", COMMIT_MESSAGE]]
 
     def commit_run() -> None:
         before["head"] = state.local_head()

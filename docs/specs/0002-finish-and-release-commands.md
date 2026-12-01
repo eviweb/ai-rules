@@ -37,7 +37,7 @@ Common
 - **F2** Preconditions: `.private/COMMIT_MESSAGE` and `.private/PR_BODY.md` exist and are not empty; no change is staged outside the selected files; when the branch has no commit to make yet, at least one path is given, each given path holds a change, and the selection is not empty.
 - **F3** The pull request title shall be the first line of `.private/COMMIT_MESSAGE`; the body shall be `.private/PR_BODY.md`; the merge subject shall be `Merge pull request from <owner>/<branch>` and the merge body the title.
 - **F4** Steps, in order:
-  1. **commit**: done when the selected files have no difference from `HEAD`, nothing is staged and the branch has commits not in the base; otherwise `git add -- <selected files>`, then `git commit -s -F .private/COMMIT_MESSAGE`; checked: a new `HEAD`, the selected files clean.
+  1. **commit**: done when the selected files have no difference from `HEAD`, nothing is staged and the branch has commits not in the base; otherwise `git add -- <selected files>` (only those git can still add: a deletion already staged with `git rm` needs nothing, and there is no `git add` when none is left), then `git commit -s -F .private/COMMIT_MESSAGE`; checked: a new `HEAD`, the selected files clean.
   2. **push**: done when the remote branch is at `HEAD`; otherwise `git push -u <remote> <branch>`; checked: `git ls-remote` gives `HEAD`.
   3. **pull request**: done when a pull request from the branch exists; otherwise `gh pr create`; checked: its head commit is `HEAD`.
   4. **checks**: wait until checks are registered (up to 60 seconds), then wait for them to finish; checked: all passed. No check after 60 seconds stops the command.

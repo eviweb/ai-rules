@@ -8,6 +8,7 @@ remote and GitHub, which the steps compare with what they expect.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -191,6 +192,14 @@ def status_entries(ctx: RepoContext, paths: tuple[str, ...]) -> list[tuple[str, 
     output = run(["git", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", *paths],
                  ctx.top)
     return [(entry[:2], entry[3:]) for entry in output.split("\0") if len(entry) > 3]
+
+
+def addable_paths(ctx: RepoContext, files: tuple[str, ...]) -> list[str]:
+    """Those of *files* ``git add`` takes: in the index or in the work tree (a staged deletion is neither)."""
+    if not files:
+        return []
+    indexed = set(run(["git", "ls-files", "-z", "--", *files], ctx.top).split("\0")[:-1])
+    return [path for path in files if path in indexed or os.path.lexists(ctx.top / path)]
 
 
 def changed_paths(ctx: RepoContext, files: tuple[str, ...]) -> list[str]:

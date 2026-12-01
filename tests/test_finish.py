@@ -383,6 +383,27 @@ def test_finish_commits_a_deletion_selected_by_directory(project: Project) -> No
     assert "greet.py" in project.git("ls-tree", "--name-only", "HEAD")
 
 
+def test_finish_commits_a_deletion_already_staged_with_git_rm(project: Project) -> None:
+    prepare(project)
+    project.git("rm", "-q", "-f", "README.md")
+
+    finish(project, ["."])
+
+    assert "README.md" not in project.git("ls-tree", "--name-only", "HEAD")
+    assert "greet.py" in project.git("ls-tree", "--name-only", "HEAD")
+
+
+def test_finish_commits_only_a_staged_deletion_without_git_add(project: Project) -> None:
+    prepare(project)
+    (project.path / "greet.py").unlink()
+    project.git("rm", "-q", "-f", "README.md")
+
+    finish(project, ["README.md"])
+
+    assert "README.md" not in project.git("ls-tree", "--name-only", "HEAD")
+    assert not [call for call in project.git_calls() if call[:1] == ["add"]]
+
+
 # --- progress (checks) ---
 
 

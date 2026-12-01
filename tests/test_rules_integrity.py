@@ -21,6 +21,12 @@ def test_language_rule_follows_the_user_language_in_conversation():
     assert "French" not in content
 
 
+def test_language_rule_follows_the_user_form_of_address():
+    content = (REPO_ROOT / "core" / "language.md").read_text()
+
+    assert "Address the user the way they address you" in content
+
+
 def test_starting_a_project_asks_the_artifact_language():
     content = (REPO_ROOT / "skills" / "ai-rules-starting-a-project" / "SKILL.md").read_text()
 

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `core/language.md`: the agent addresses the user the way the user addresses it, informal or formal (in French, `tu` or `vous`); Codex used the formal form with a user who wrote informally
 - `ai-rules-finishing-a-branch` checks the selection with `ai-rules finish --dry-run`, then gives the user one line, `ai-rules finish <paths>`, with the PR body in `.private/PR_BODY.md`; the command block stays as the fallback (another forge, no `ai-rules`). `ai-rules-releasing` has the agent write both the release notes and the tag message for every release, then gives `ai-rules release X.Y.Z` in a message of its own after the release PR is merged; its fallback checks `HEAD` against the remote `main` and `VERSION` (prints `OK: <sha>`) before tagging that SHA in a second block, never in the same block as the merge
 
 ### Added

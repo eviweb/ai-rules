@@ -6,14 +6,13 @@ import pytest
 
 from ai_rules.finish import (
     FinishPlan,
-    checks_detail,
     finish_preconditions,
     finish_report,
     finish_steps,
     select_files,
 )
 from ai_rules.forge import RepoContext, resolve_context
-from ai_rules.workflow import PreconditionFailed, StepFailed, run_steps
+from ai_rules.workflow import PreconditionFailed, StepFailed, checks_detail, run_steps
 from tests.forge_fixtures import Project
 
 TITLE = "feat: add greeting"

@@ -132,6 +132,8 @@ Commands:
   skills    Inspect and verify the skills shipped by this repository.
   finish    Commit, push, open the pull request, wait for checks, merge,
             update the base and delete the branch.
+  release   Wait for CI on the release commit, tag that exact commit, push
+            the tag and publish the GitHub release.
 ```
 
 ### Examples
@@ -183,6 +185,10 @@ ai-rules finish .                                  # every change under the curr
 ai-rules finish . --except docs/draft.md --except scratch/
 ai-rules finish src --modified-only                # tracked files only, no new file
 ai-rules finish --dry-run .
+
+# Publish a release once the release pull request is merged (run by you)
+ai-rules release 1.4.0
+ai-rules release 1.4.0 --dry-run
 ```
 
 Completion covers commands and options, and the `agent` argument of `install`, `remove`, `update`, `status`, `generate`, `verify` and `skills status` (keys read from `agents.toml`, with the agent's display name as help in zsh and fish). Paths such as `--log-dir` are completed by the shell. Completion stays silent when `agents.toml` cannot be found. `--install-completion` also edits your shell startup file (with a dotfiles-managed `.bashrc` that means an uncommitted change in your dotfiles); to avoid that, write the script yourself, for bash `ai-rules --show-completion bash > ~/.local/share/bash-completion/completions/ai-rules` (loaded on demand by the `bash-completion` package).
@@ -246,6 +252,17 @@ It never allows anything, so it can only make the rules stricter. It needs `pyth
 In a terminal each step shows a spinner while it runs, then its status in colour (`✓ ok`, `· done`, `✗ failed`); the checks step shows how many checks are pending, passed and failed, and the time spent. `--no-color` or `NO_COLOR` removes the colours; without a terminal (a pipe, a log) the output is one plain line per step.
 
 It never forces anything (no `--force`, no `branch -D`). Options: `--branch` (default: the current branch, needed to resume from the base), `--base` (default: the GitHub default branch), `--remote` (default: the upstream, or the only remote), `--dry-run` (checks, then lists the steps and their commands). Exit codes: 0 done, 1 a step failed (rerun to resume), 2 usage or precondition error, 3 cancelled, 130 interrupted with Ctrl-C (rerun to resume). The pre-tool guard denies `ai-rules finish` and `ai-rules release` to the agent, except with `--help` or `--dry-run`. Specification: `docs/specs/0002-finish-and-release-commands.md`.
+
+### Publishing a release
+
+`ai-rules release X.Y.Z` replaces the tag and release commands of `ai-rules-releasing`, after the release pull request is merged. The agent writes `.private/TAGGING_MESSAGE` and `.private/RELEASE_MESSAGE` (the notes, usually the changelog section); you run the command.
+
+1. Checks before changing anything: the version is `X.Y.Z` (no `v`, no suffix), both message files are not empty, `HEAD`, the local base and the remote base are the same commit (the commit to tag), `VERSION` at that commit holds the version, `CHANGELOG.md` there has a `## [X.Y.Z]` section, and no tag of that name exists on another commit, locally or on GitHub (such a tag is left untouched).
+2. Prints a summary (repository, version, commit and subject, signed or annotated tag, first line of the tag message and of the notes, so a message left from another release shows) and asks once, as `finish` does.
+3. Runs four steps, each checked afterwards: wait for the workflow runs of the commit (60 seconds to appear, then until they finish; all must pass); `git tag -s` (`-a` without a signing key) `X.Y.Z -F .private/TAGGING_MESSAGE <sha>` on that exact commit, signature verified; `git push <remote> refs/tags/X.Y.Z`, the remote tag checked through the GitHub API; `gh release create X.Y.Z --notes-file .private/RELEASE_MESSAGE --verify-tag --latest`.
+4. Prints the release URL, the tag and the commit. After a failure, `To resume:` gives the command pinned to the commit with `--commit <sha>`.
+
+Options: `--commit` (tag another commit than the head of the remote base), `--base`, `--remote`, `--yes`, `--dry-run`. Exit codes as for `finish`.
 
 ### What remove does
 

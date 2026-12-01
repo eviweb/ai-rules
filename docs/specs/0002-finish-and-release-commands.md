@@ -124,6 +124,7 @@ Each scenario becomes a test, against real git repositories with a bare remote a
 
 ## Decisions taken
 
+- A tag of the version already on another commit, locally or on GitHub, stops `release` in its preconditions (exit 2, nothing changed) rather than at the tag step (E4): same outcome, earlier. The resume line of `release` pins `--commit <sha>`, so a resumed release never moves to a newer head of the base (2026-12-01).
 - `--help` and `--dry-run` allowed to the agent on 2026-11-30 (G1): they change nothing, and a dry run lets the agent check a branch before giving the user the command. Grouped short options (`-yn`) stay denied: the guard only recognizes the separate forms.
 - Paths and `--modified-only`, `--except` added on 2026-11-30 after the first live run: listing twenty files by hand was the friction; no path at all stays an error, so a forgotten file is never committed without being asked for.
 

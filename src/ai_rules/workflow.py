@@ -11,6 +11,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol, TextIO
 
 EXIT_OK = 0
@@ -20,6 +21,10 @@ EXIT_CANCELLED = 3
 EXIT_INTERRUPTED = 130
 
 _ACCEPTED_ANSWERS = ("y", "yes")
+
+PASSED_CHECK_STATES = frozenset({"SUCCESS", "NEUTRAL", "SKIPPED"})
+CHECKS_POLL_INTERVAL = 5.0
+CHECKS_REGISTRATION_TIMEOUT = 60.0
 
 
 class PreconditionFailed(Exception):
@@ -210,3 +215,61 @@ def confirm(*, assume_yes: bool, stdin_is_tty: bool, read: Callable[[str], str])
         raise PreconditionFailed("no terminal to confirm on: run it in a terminal or pass --yes")
     if read("Continue? [y/N] ").strip().lower() not in _ACCEPTED_ANSWERS:
         raise Cancelled("cancelled: nothing was changed")
+
+
+def read_private_message(top: Path, relative: str) -> str:
+    """Text of the message file *relative* to *top*; a missing or blank file is a precondition error."""
+    path = top / relative
+    text = path.read_text() if path.is_file() else ""
+    if not text.strip():
+        raise PreconditionFailed(f"{relative} is missing or empty: write it before running the command")
+    return text
+
+
+def _duration(seconds: float) -> str:
+    seconds = int(seconds)
+    return f"{seconds // 60} min {seconds % 60:02d} s" if seconds >= 60 else f"{seconds} s"
+
+
+def checks_detail(states: list[str], elapsed: float, what: str = "checks") -> str:
+    """Progress of a wait on checks or workflow runs: counts by outcome and the time spent."""
+    if not states:
+        return f"waiting for {what} to appear ({_duration(elapsed)})"
+    pending = states.count("PENDING")
+    passed = sum(state in PASSED_CHECK_STATES for state in states)
+    failed = len(states) - pending - passed
+    counts = [f"{count} {label}" for count, label in ((pending, "pending"), (passed, "passed"), (failed, "failed"))
+              if count]
+    return f"{', '.join(counts)} ({_duration(elapsed)})"
+
+
+def wait_for_states(
+    read_states: Callable[[], list[str]],
+    *,
+    name: str,
+    what: str,
+    poll_interval: float,
+    registration_timeout: float,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+    on_progress: Callable[[str, str], None],
+) -> list[str]:
+    """Wait until checks or runs appear (at most *registration_timeout*), then until none is pending."""
+    started = clock()
+
+    def poll() -> list[str]:
+        states = read_states()
+        on_progress(name, checks_detail(states, clock() - started, what))
+        return states
+
+    states = poll()
+    while not states:
+        if clock() - started >= registration_timeout:
+            raise StepFailed(f"{name}: no {what} registered after {registration_timeout:g} s: does the repository "
+                             "have CI?")
+        sleep(poll_interval)
+        states = poll()
+    while "PENDING" in states:
+        sleep(poll_interval)
+        states = poll()
+    return states

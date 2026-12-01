@@ -140,7 +140,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] Guard: `--help` and `--dry-run` of `finish` and `release` allowed to the agent
 - [x] `ai-rules finish`: print the exact command that resumes after a failure
 - [x] Step progress: running indicator, status in colour, checks count and elapsed time
-- [ ] `ai-rules release X.Y.Z`: CI on the merge commit, tag on that exact commit, remote tag checked through the API, GitHub release
+- [x] `ai-rules release X.Y.Z`: CI on the merge commit, tag on that exact commit, remote tag checked through the API, GitHub release
 - [ ] `ai-rules-finishing-a-branch` and `ai-rules-releasing` give the commands, the manual block as the fallback
 ### R6 — Cross-agent parity (0.11.0, breaking)
 - [ ] Replace `gemini` by `antigravity`, Codex execution policy, single `permissions.toml` source

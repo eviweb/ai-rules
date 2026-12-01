@@ -15,6 +15,7 @@ from ai_rules.forge import (
     PullRequest,
     RepoContext,
     changed_paths,
+    commands_runner,
     check_states,
     current_branch,
     find_pull_request,
@@ -26,13 +27,17 @@ from ai_rules.forge import (
     staged_paths,
     status_entries,
 )
-from ai_rules.workflow import PreconditionFailed, Step, StepFailed
+from ai_rules.workflow import (
+    PASSED_CHECK_STATES,
+    PreconditionFailed,
+    Step,
+    StepFailed,
+    read_private_message,
+    wait_for_states,
+)
 
 COMMIT_MESSAGE = ".private/COMMIT_MESSAGE"
 PR_BODY = ".private/PR_BODY.md"
-PASSED_CHECK_STATES = frozenset({"SUCCESS", "NEUTRAL", "SKIPPED"})
-CHECKS_POLL_INTERVAL = 5.0
-CHECKS_REGISTRATION_TIMEOUT = 60.0
 
 
 @dataclass(frozen=True)
@@ -41,14 +46,6 @@ class FinishPlan:
     files: tuple[str, ...]
     title: str
     owner: str
-
-
-def _read_message(ctx: RepoContext, relative: str) -> str:
-    path = ctx.top / relative
-    text = path.read_text() if path.is_file() else ""
-    if not text.strip():
-        raise PreconditionFailed(f"{relative} is missing or empty: write it before finishing the branch")
-    return text
 
 
 class _State:
@@ -136,8 +133,8 @@ def finish_preconditions(
         raise PreconditionFailed("HEAD is detached: check out the branch or pass --branch")
     if branch == ctx.base:
         raise PreconditionFailed(f"{branch} is the base branch: check out the feature branch or pass --branch")
-    title = _read_message(ctx, COMMIT_MESSAGE).strip().splitlines()[0].strip()
-    _read_message(ctx, PR_BODY)
+    title = read_private_message(ctx.top, COMMIT_MESSAGE).strip().splitlines()[0].strip()
+    read_private_message(ctx.top, PR_BODY)
     files = select_files(ctx, tuple(paths), modified_only=modified_only, excluded=excluded)
     plan = FinishPlan(branch=branch, files=files, title=title, owner=ctx.owner_repo.split("/")[0])
 
@@ -189,13 +186,6 @@ def finish_steps(
     def git(*args: str) -> None:
         run(["git", *args], ctx.top)
 
-    def run_all(commands: Callable[[], list[list[str]]]) -> Callable[[], None]:
-        def runner() -> None:
-            for command in commands():
-                run(command, ctx.top)
-
-        return runner
-
     def number() -> int:
         pr = state.pull_request()
         if pr is None:
@@ -208,7 +198,7 @@ def finish_steps(
 
     def commit_run() -> None:
         before["head"] = state.local_head()
-        run_all(commit_commands)()
+        commands_runner(ctx, commit_commands)()
 
     def commit_check() -> None:
         if state.local_head() == before["head"] or not state.committed():
@@ -238,24 +228,8 @@ def finish_steps(
 
     # checks
     def checks_run() -> None:
-        started = clock()
-
-        def poll() -> list[str]:
-            states = check_states(ctx, number())
-            on_progress("checks", checks_detail(states, clock() - started))
-            return states
-
-        states = poll()
-        while not states:
-            if clock() - started >= registration_timeout:
-                raise StepFailed(
-                    f"checks: no check registered after {registration_timeout:g} s: does the repository have CI?"
-                )
-            sleep(poll_interval)
-            states = poll()
-        while "PENDING" in states:
-            sleep(poll_interval)
-            states = poll()
+        wait_for_states(lambda: check_states(ctx, number()), name="checks", what="checks", poll_interval=poll_interval,
+                        registration_timeout=registration_timeout, sleep=sleep, clock=clock, on_progress=on_progress)
 
     def checks_check() -> None:
         states = check_states(ctx, number())
@@ -306,35 +280,18 @@ def finish_steps(
     return [
         Step("commit", lambda: state.merged() is not None or state.committed(), commit_commands, commit_run,
              commit_check),
-        Step("push", pushed, push_commands, run_all(push_commands), push_check),
-        Step("pull request", lambda: state.pull_request() is not None, pr_commands, run_all(pr_commands),
+        Step("push", pushed, push_commands, commands_runner(ctx, push_commands), push_check),
+        Step("pull request", lambda: state.pull_request() is not None, pr_commands, commands_runner(ctx, pr_commands),
              pr_check),
         Step("checks", lambda: state.merged() is not None,
              lambda: [["gh", "pr", "view", "<pull request>", "--json", "statusCheckRollup"]], checks_run,
              checks_check),
-        Step("merge", lambda: state.merged() is not None, merge_commands, run_all(merge_commands), merge_check),
-        Step("update base", base_done, base_commands, run_all(base_commands), base_check),
+        Step("merge", lambda: state.merged() is not None, merge_commands, commands_runner(ctx, merge_commands), merge_check),
+        Step("update base", base_done, base_commands, commands_runner(ctx, base_commands), base_check),
         Step("delete branch", branch_gone,
              lambda: [["git", "branch", "-d", branch], ["git", "push", remote, "--delete", branch]], delete_run,
              delete_check),
     ]
-
-
-def _duration(seconds: float) -> str:
-    seconds = int(seconds)
-    return f"{seconds // 60} min {seconds % 60:02d} s" if seconds >= 60 else f"{seconds} s"
-
-
-def checks_detail(states: list[str], elapsed: float) -> str:
-    """Progress of the checks step: counts by outcome and the time spent waiting."""
-    if not states:
-        return f"waiting for checks to appear ({_duration(elapsed)})"
-    pending = states.count("PENDING")
-    passed = sum(state in PASSED_CHECK_STATES for state in states)
-    failed = len(states) - pending - passed
-    counts = [f"{count} {label}" for count, label in ((pending, "pending"), (passed, "passed"), (failed, "failed"))
-              if count]
-    return f"{', '.join(counts)} ({_duration(elapsed)})"
 
 
 def finish_resume_command(

@@ -22,7 +22,12 @@ from ai_rules.finish import (
     finish_summary,
 )
 from ai_rules.forge import resolve_context
-from ai_rules.generator import generate_flat_file, verify_flat_file
+from ai_rules.generator import (
+    check_rule_files,
+    generate_flat_file,
+    generate_rule_files,
+    verify_flat_file,
+)
 from ai_rules.installer import (
     install_agent,
     migrate_agent_backups,
@@ -188,6 +193,38 @@ def _flat_source(repo_root: Path, agent, default_source: Path | None) -> Path:
     return default_source
 
 
+def _has_flat_file(agent) -> bool:
+    """True for an agent whose entry point is a flat file generated from templates."""
+    return not agent.supports_imports and agent.entry_point is not None
+
+
+def _mode_label(agent) -> str:
+    if agent.supports_imports:
+        return "native imports"
+    if agent.rule_files is not None:
+        return "generated rule files"
+    return "generated flat file"
+
+
+def _rule_files_dir(agent) -> str:
+    """Repository directory of an agent's generated rule files, with a trailing slash."""
+    return agent.rule_files.output.rstrip("/") + "/"
+
+
+def _generate_rule_files(repo_root: Path, agent, *, dry_run: bool, verb: str) -> None:
+    """Write an agent's rule files (``verb`` is ``generate`` or ``regenerate``)."""
+    label = _rule_files_dir(agent)
+    if dry_run:
+        _echo(f"  [dry-run] would {verb} {label}")
+        return
+    changes = generate_rule_files(repo_root, repo_root / agent.rule_files.output)
+    for change in changes:
+        if change.startswith("deleted "):
+            _echo(f"  {change}")
+    written = sum(change.startswith("wrote ") for change in changes)
+    _echo(f"  {verb}d {label} ({written} files)")
+
+
 def _select_agents(repo_root: Path, agent_key: Optional[str]) -> dict:
     agents = load_agents(repo_root / "agents.toml")
     if not agents:
@@ -216,8 +253,7 @@ def list_agents() -> None:
         return
 
     for key, agent in agents.items():
-        imports_label = "native imports" if agent.supports_imports else "generated flat file"
-        _echo(f"  {key:<14} {agent.name} ({imports_label})")
+        _echo(f"  {key:<14} {agent.name} ({_mode_label(agent)})")
 
 
 @app.command()
@@ -291,13 +327,17 @@ def generate(
     repo_root = _repo_root()
     agents = load_agents(repo_root / "agents.toml")
 
-    targets = _select_agents(repo_root, agent)
-    targets = {k: v for k, v in targets.items() if not v.supports_imports}
+    selected = _select_agents(repo_root, agent)
+    targets = {k: v for k, v in selected.items() if _has_flat_file(v)}
+    rule_targets = {k: v for k, v in selected.items() if v.rule_files is not None}
     default_source = _default_flat_source(repo_root, agents, targets)
 
-    if not targets:
+    if not targets and not rule_targets:
         _echo("No agents requiring flat file generation.")
         return
+
+    for ag in rule_targets.values():
+        _generate_rule_files(repo_root, ag, dry_run=dry_run, verb="generate")
 
     for key, ag in targets.items():
         output = repo_root / ag.entry_point
@@ -318,22 +358,26 @@ def generate(
 def verify(
     agent: Annotated[
         Optional[str],
-        typer.Argument(help="Agent key to verify. Defaults to all agents without native import support.", autocompletion=_complete_agent_keys),
+        typer.Argument(help="Agent key to verify. Defaults to all agents.", autocompletion=_complete_agent_keys),
     ] = None,
 ) -> None:
-    """Verify flat rule files are in sync with current rules.
+    """Verify generated files and skills.
 
-    Exits 1 if any flat file is missing or out of date. Use this in CI to
+    Checks, for each selected agent, that its flat file and its rule files are
+    in sync with the sources and within the agent's limits, then checks the
+    skills the selected agents deploy. Exits 1 on any problem. Use this in CI to
     ensure 'ai-rules generate' was run after modifying rules.
     """
     repo_root = _repo_root()
     agents = load_agents(repo_root / "agents.toml")
 
-    targets = _select_agents(repo_root, agent)
-    targets = {k: v for k, v in targets.items() if not v.supports_imports}
+    selected = _select_agents(repo_root, agent)
+    targets = {k: v for k, v in selected.items() if _has_flat_file(v)}
+    rule_targets = {k: v for k, v in selected.items() if v.rule_files is not None}
+    skill_sources = sorted({d.source for ag in selected.values() for d in ag.skill_dirs})
     default_source = _default_flat_source(repo_root, agents, targets)
 
-    if not targets:
+    if not targets and not rule_targets and not skill_sources:
         _echo("No agents requiring flat file verification.")
         return
 
@@ -348,6 +392,27 @@ def verify(
         else:
             _echo(f"  STALE   {output.relative_to(repo_root)}: run 'ai-rules generate'")
             all_ok = False
+
+    for ag in rule_targets.values():
+        label = _rule_files_dir(ag)
+        problems = check_rule_files(repo_root, repo_root / ag.rule_files.output)
+        if problems:
+            all_ok = False
+            for problem in problems:
+                _echo(f"  FAIL    {label}: {problem}")
+        else:
+            _echo(f"  OK      {label}")
+
+    for source in skill_sources:
+        skills_dir = repo_root / source
+        problems_by_skill = verify_skills(skills_dir, repo_root)
+        if problems_by_skill:
+            all_ok = False
+            for name, messages in problems_by_skill.items():
+                for message in messages:
+                    _echo(f"  FAIL    {source}/{name}: {message}")
+        else:
+            _echo(f"  OK      {source}/ ({len(discover_skills(skills_dir))} skills)")
 
     if not all_ok:
         raise typer.Exit(1)
@@ -399,7 +464,7 @@ def update(
     all_agents = load_agents(repo_root / "agents.toml")
     selected = _select_agents(repo_root, agent)
 
-    flat_targets = {k: v for k, v in selected.items() if not v.supports_imports}
+    flat_targets = {k: v for k, v in selected.items() if _has_flat_file(v)}
     default_source = _default_flat_source(repo_root, all_agents, flat_targets)
 
     if dry_run:
@@ -409,9 +474,11 @@ def update(
         _echo(f"[{key}] {ag.name}")
         for action in migrate_agent_backups(ag, dry_run=dry_run):
             _echo(f"  {action}")
+        if ag.rule_files is not None:
+            _generate_rule_files(repo_root, ag, dry_run=dry_run, verb="regenerate")
         for action in install_agent(repo_root, ag, dry_run=dry_run):
             _echo(f"  {action}")
-        if not ag.supports_imports:
+        if _has_flat_file(ag):
             source = _flat_source(repo_root, ag, default_source)
             output = repo_root / ag.entry_point
             if dry_run:

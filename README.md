@@ -10,11 +10,13 @@ supported AI assistants.
 
 ## Supported assistants
 
-| Key      | Assistant    | Config file                   | Import support  |
-|----------|--------------|-------------------------------|-----------------|
-| `claude` | Claude Code  | `agents/claude/CLAUDE.md`     | native          |
-| `codex`  | Codex        | `agents/codex/AGENTS.md`      | flat file       |
-| `gemini` | Gemini       | `agents/gemini/GEMINI.md`     | native          |
+| Key           | Assistant    | Config files                  | Rules delivered as          |
+|---------------|--------------|-------------------------------|-----------------------------|
+| `claude`      | Claude Code  | `agents/claude/CLAUDE.md`     | native imports              |
+| `codex`       | Codex        | `agents/codex/AGENTS.md`      | generated flat file         |
+| `antigravity` | Antigravity  | `agents/antigravity/rules/`   | generated rule files        |
+
+What each assistant reads and enforces, with sources: `docs/agents-capabilities.md`.
 
 ## Structure
 
@@ -26,9 +28,8 @@ ai-rules/
 │   ├── codex/
 │   │   ├── AGENTS.md       # Codex entry point (flat file, generated via `ai-rules generate`)
 │   │   └── AGENTS.src.md   # Template of the Codex flat file (core and scoped rules)
-│   └── gemini/
-│       ├── GEMINI.md       # Gemini entry point (flat file, generated from GEMINI.src.md)
-│       └── GEMINI.src.md   # Template of the Gemini flat file (core, rules and skill texts)
+│   └── antigravity/
+│       └── rules/          # One Antigravity rule per core/ and rules/ file (generated)
 ├── core/                   # Always-loaded core rules (5 files, ≤ 200 lines / 10 KiB)
 ├── rules/                  # Scoped rules (14 files, `paths:` frontmatter, loaded when a matching file is touched)
 │   ├── naming.md
@@ -173,7 +174,7 @@ ai-rules remove codex
 ai-rules generate
 ai-rules generate codex
 
-# Verify flat files are in sync (useful in CI)
+# Verify generated files and skills: in sync, within each agent's limits (useful in CI)
 ai-rules verify
 
 # Shell completion (bash/zsh/fish)
@@ -209,7 +210,7 @@ For each declared link in `agents.toml`, `ai-rules install`:
 | `~/.claude/CLAUDE.md`      | `agents/claude/CLAUDE.md`         |
 | `~/.claude/rules`          | `rules/`                          |
 | `~/.codex/AGENTS.md`       | `agents/codex/AGENTS.md`          |
-| `~/.gemini/GEMINI.md`      | `agents/gemini/GEMINI.md`         |
+| `~/.gemini/config/rules/ai-rules-<name>.md` | `agents/antigravity/rules/ai-rules-<name>.md` (one per file) |
 
 Config patches applied:
 
@@ -225,9 +226,11 @@ Settings merge (`[[agents.*.settings_merge]]` in `agents.toml`):
 
 `~/.claude/settings.json` is a regular file, not a symlink: Claude Code writes its own keys into it (plugins, `/permissions`, theme), which would otherwise land in this repository. ai-rules adds its list entries and scalars (`allow`, `ask` and `deny` rules; `git commit`, `git push`, `rm`, `npx` and `chmod` ask first, destructive variants such as `rm -r`, `git push --force`, `git reset --hard` and `git clean` are denied, `--force-with-lease` still asks), never touches other keys, and records what it added in `$XDG_STATE_HOME/ai-rules/state/claude-settings.json`. `ai-rules update` retires entries that left the fragment. A legacy symlinked install is migrated automatically: the content is backed up to `$XDG_STATE_HOME/ai-rules/backups/claude/` and replaced by a regular file with the same content.
 
-Skill directories (`[[agents.*.skill_dirs]]` in `agents.toml`): each sub-folder of `source` that holds a `SKILL.md` is linked to `<install_dir>/<target>/<folder name>`, one symlink per skill, so skills you write yourself live in the same directory and are never touched. `ai-rules update` unlinks the skills that were deleted from the repository (only symlinks pointing into the source directory are considered ai-rules', never other entries); a real folder with the same name is backed up first. `status` lists one line per skill (`ok`, `not installed`, `symlink mismatch`, `exists (not a symlink)`, `stale`). Claude Code links them under `~/.claude/skills/` and Codex under `~/.agents/skills/` (the user skills directory Codex scans); a target starting with `~` or an absolute path is not relative to `install_dir`. Gemini has no skills yet (phase 6).
+Skill directories (`[[agents.*.skill_dirs]]` in `agents.toml`): each sub-folder of `source` that holds a `SKILL.md` is linked to `<install_dir>/<target>/<folder name>`, one symlink per skill, so skills you write yourself live in the same directory and are never touched. `ai-rules update` unlinks the skills that were deleted from the repository (only symlinks pointing into the source directory are considered ai-rules', never other entries); a real folder with the same name is backed up first. `status` lists one line per skill (`ok`, `not installed`, `symlink mismatch`, `exists (not a symlink)`, `stale`). Claude Code links them under `~/.claude/skills/`, Codex under `~/.agents/skills/` (the user skills directory Codex scans) and Antigravity under `~/.gemini/config/skills/`; a target starting with `~` or an absolute path is not relative to `install_dir`.
 
-Stale links: a symlink in the agent's install directory, or in one of its direct sub-directories such as `hooks/`, that points into this repository but is no longer declared in `[[agents.*.links]]` (a link renamed or removed in a later version). `status` reports it as `stale (link no longer declared)`; `install`, `update` and `remove` unlink it and restore a backed-up file of the same name. Links pointing elsewhere, linked directories and skill directories are left alone.
+Rule files (`rule_files` in `agents.toml`): the files `ai-rules generate` writes for Antigravity are linked the same way, one symlink per file, into `~/.gemini/config/rules/`; rules you write yourself in that directory are never touched, a real file with an `ai-rules-` name is backed up first, and `status` lists one line per rule file.
+
+Stale links: a symlink in the agent's install directory, or in one of its direct sub-directories such as `hooks/`, that points into this repository but is no longer declared in `[[agents.*.links]]` (a link renamed or removed in a later version). `status` reports it as `stale (link no longer declared)`; `install`, `update` and `remove` unlink it and restore a backed-up file of the same name. Links pointing elsewhere, linked directories, skill and rule-file directories are left alone. When a link is unlinked, a backup kept under a former key of the agent (`former_keys` in `agents.toml`) is restored if the agent has none of its own: Antigravity restores a `GEMINI.md` backed up by the former `gemini` agent.
 
 #### Pre-tool guard (Claude Code)
 
@@ -278,31 +281,44 @@ Options: `--commit` (tag another commit than the head of the remote base), `--ba
 
 - `~/.claude/CLAUDE.md` imports only the core (`@../../core/<name>.md`): five files, always in context. Claude Code resolves a relative import against the **real path** of the file that holds it, and `~/.claude/CLAUDE.md` is a symlink into this repository, so the paths are written relative to `agents/claude/` (checked by a test). `@core/…` would look for `agents/claude/core/` and silently load nothing.
 - `~/.claude/rules/` holds the topic rules. Each has a `paths:` frontmatter, so Claude Code loads it only when it reads or writes a matching file (patterns are relative to the session's working directory). A rule is never imported: an `@import` always loads its file. The tests enforce both.
-- Task-type material (project start, quality dimensions, review, pull requests and issues) lives in skills, loaded on demand; Codex and Gemini receive the same texts in their generated flat files (Gemini has no skills; Codex has native skills for them).
+- Task-type material (project start, quality dimensions, review, pull requests and issues) lives in skills, loaded on demand, for all three assistants.
 - Always-on cost: `CLAUDE.md` and the core are about 12 KB (about 4.2k tokens, measured) plus the listing of the sixteen skills (about 1.5k, capped at 5 KiB by a test). Estimate it with `scripts/measure-context.sh` and confirm with `/context`.
 - Migration from 0.9.x: run `ai-rules update` to link the pre-tool guard and register it in `~/.claude/settings.json`.
 - Migration from 0.8.x: run `ai-rules update` to link the twelve new skills; `rules/release.md` disappears with the `rules/` link, and release notes are extracted with `skills/ai-rules-releasing/scripts/extract-changelog.sh` instead of `scripts/extract-changelog.sh`.
 - Migration from 0.7.x: run `ai-rules update`. The `~/.claude/core` (0.8.0-dev builds only), `~/.gemini/core` and `~/.gemini/rules` links are not used; since 0.10.0, `ai-rules update` removes them as stale links.
+- Migration from 0.10.x (breaking): the `gemini` agent is replaced by `antigravity`. Run `ai-rules update`: it removes the `~/.gemini/GEMINI.md` link (restoring a backed-up `GEMINI.md` if there is one), links the rules into `~/.gemini/config/rules/` and the skills into `~/.gemini/config/skills/`. `ai-rules install gemini` now fails as an unknown agent.
 
-### Agents with a generated flat file (Codex, Gemini)
+### Codex: a generated flat file
 
-Codex and Gemini load a single flat file. Each is generated from its template
-(`flat_source` in `agents.toml`: `agents/codex/AGENTS.src.md`,
-`agents/gemini/GEMINI.src.md`) with every `@core/`, `@rules/` and `@skills/`
+Codex loads a single flat file, generated from its template (`flat_source` in
+`agents.toml`: `agents/codex/AGENTS.src.md`) with every `@core/` and `@rules/`
 line resolved inline, frontmatter removed and each scoped rule introduced by a
-one-line "Applies when working on" note. Codex gets the core and the scoped rules
-(its native skills carry the rest); Gemini, which has no skills, also gets the
-skill texts. Regenerate after updating any rule or skill:
+one-line "Applies when working on" note. Its native skills carry the rest. The
+file starts with a comment naming its template: edit the sources, never the
+generated file.
+
+### Antigravity: one generated rule per file
+
+Antigravity reads its global rules from `~/.gemini/config/rules/`, one file per
+rule, each with a `trigger` frontmatter. `ai-rules generate` writes
+`agents/antigravity/rules/ai-rules-<name>.md` for every `core/` and `rules/`
+file:
+
+- a core file gets `trigger: always_on`: always in context;
+- a scoped rule gets `trigger: glob`, its first heading as `description`, and
+  its `paths:` as `globs`, one comma-separated string, braces expanded and each
+  pattern anchored with `**/` (`bin/**` becomes `**/bin/**`), since Antigravity
+  matches globs against absolute paths.
+
+Antigravity cuts a rule file beyond 24,000 bytes and demotes always-on rules
+beyond 20,000 tokens to a file path: `ai-rules verify` fails before either
+happens. `~/.gemini/GEMINI.md` is no longer managed by ai-rules: it is yours.
+
+Regenerate after updating any rule or skill, then verify (e.g. in CI):
 
 ```bash
-ai-rules generate codex
-# or simply:
-ai-rules update codex
-```
-
-Verify the flat file is in sync (e.g. in CI):
-
-```bash
+ai-rules generate          # Codex flat file and Antigravity rule files
+ai-rules update            # or: regenerate and link in one step
 ai-rules verify
 ```
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from ai_rules.agent import load_agents
+from ai_rules.agent import RuleFiles, load_agents
 
 
 SAMPLE_TOML = """
@@ -88,3 +88,39 @@ def test_load_agents_reads_flat_source_and_defaults_it_to_none(tmp_path: Path) -
 
     assert agents["codex"].flat_source == "agents/codex/AGENTS.src.md"
     assert agents["other"].flat_source is None
+
+
+ANTIGRAVITY_TOML = """
+[agents.antigravity]
+name             = "Antigravity"
+install_dir      = "~/.gemini"
+former_keys      = ["gemini"]
+rule_files       = { output = "agents/antigravity/rules", target = "config/rules" }
+"""
+
+
+def test_load_agents_reads_rule_files(tmp_path: Path) -> None:
+    path = tmp_path / "agents.toml"
+    path.write_text(ANTIGRAVITY_TOML)
+    agent = load_agents(path)["antigravity"]
+    assert agent.rule_files == RuleFiles(output="agents/antigravity/rules", target="config/rules")
+
+
+def test_load_agents_rule_files_default_to_none(config_file: Path) -> None:
+    assert load_agents(config_file)["claude"].rule_files is None
+
+
+def test_load_agents_entry_point_is_optional(tmp_path: Path) -> None:
+    path = tmp_path / "agents.toml"
+    path.write_text(ANTIGRAVITY_TOML)
+    assert load_agents(path)["antigravity"].entry_point is None
+
+
+def test_load_agents_reads_former_keys(tmp_path: Path) -> None:
+    path = tmp_path / "agents.toml"
+    path.write_text(ANTIGRAVITY_TOML)
+    assert load_agents(path)["antigravity"].former_keys == ["gemini"]
+
+
+def test_load_agents_former_keys_default_to_empty(config_file: Path) -> None:
+    assert load_agents(config_file)["claude"].former_keys == []

@@ -143,8 +143,11 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] `ai-rules release X.Y.Z`: CI on the merge commit, tag on that exact commit, remote tag checked through the API, GitHub release
 - [x] `ai-rules-finishing-a-branch` and `ai-rules-releasing` give the commands, the manual block as the fallback
 ### R6 — Cross-agent parity (0.11.0, breaking)
-- [ ] Replace `gemini` by `antigravity`, Codex execution policy, single `permissions.toml` source
-- [ ] Embed a rules version header in generated flat files (former deferred item), extend `verify` to skills and scoped outputs
+- [x] Replace `gemini` by `antigravity`: one generated rule per file in `~/.gemini/config/rules/`, skills in `~/.gemini/config/skills/` (spec 0003)
+- [x] `docs/agents-capabilities.md`, each fact with the agent version and its source
+- [x] Provenance header in generated files (no version: decided in spec 0003), `verify` extended to Antigravity limits and skills
+- [ ] Manual check in `agy` once credits are back (about 2026-12-08): the five `always_on` rules in context from the first turn, the `shell` rule applied on a `.sh` file and not on a `.py` file; record the result in `docs/agents-capabilities.md`
+- [ ] After 0.11.0, once usage feedback asks for it: single `permissions.toml` source, Codex execution policy (`~/.codex/rules/ai-rules.rules`), Codex flat file reduced to 32 KiB and the `project_doc_max_bytes` patch re-checked
 ### R7 — Evals and measurement (gate for 1.0.0)
 - [ ] `writing-rules-and-skills` with an optimizing-prompts procedure taken from `ai-custom/prompts/ai-engineering-expert.md` (keep the language, never invent requirements, flag ambiguity); archive `ai-custom` afterwards
 - [ ] `evals/` with 3 reference tasks, metrics per version in `docs/metrics/`, regression thresholds

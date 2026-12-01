@@ -139,7 +139,7 @@ done
 ROOT="$(cd "$ROOT" && pwd)"
 
 claude_entry="${ROOT}/agents/claude/CLAUDE.md"
-gemini_entry="${ROOT}/agents/gemini/GEMINI.md"
+antigravity_rules="${ROOT}/agents/antigravity/rules"
 mapfile -t claude_imports < <(list_imports "$claude_entry")
 mapfile -t rules_dir < <(find "${ROOT}/rules" -maxdepth 1 -name '*.md' 2>/dev/null | sort)
 
@@ -172,7 +172,12 @@ if [[ -d "${ROOT}/skills" ]]; then
   print_row "skills/ SKILL.md (on demand)" "${skill_files[@]}"
   [[ ${#skill_references[@]} -gt 0 ]] && print_row "skills/ references (on demand)" "${skill_references[@]}"
 fi
-print_row "Gemini flat file" "$gemini_entry"
+antigravity_always_on=()
+if [[ -d "$antigravity_rules" ]]; then
+  # stderr silenced: an empty directory leaves the glob unexpanded, which is "no rule", not an error.
+  mapfile -t antigravity_always_on < <(grep -lx 'trigger: always_on' "$antigravity_rules"/ai-rules-*.md 2>/dev/null | sort)
+fi
+print_row "Antigravity always_on rules" "${antigravity_always_on[@]}"
 print_row "Codex flat file" "${ROOT}/agents/codex/AGENTS.md"
 
 overlapping=()

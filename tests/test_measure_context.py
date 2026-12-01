@@ -14,12 +14,16 @@ def sample_repo(tmp_path: Path) -> Path:
     (tmp_path / "rules").mkdir()
     (tmp_path / "agents" / "claude").mkdir(parents=True)
     (tmp_path / "agents" / "codex").mkdir(parents=True)
-    (tmp_path / "agents" / "gemini").mkdir(parents=True)
+    (tmp_path / "agents" / "antigravity" / "rules").mkdir(parents=True)
     (tmp_path / "rules" / "a.md").write_text("a" * 400)
     (tmp_path / "rules" / "b.md").write_text("b" * 800)
     (tmp_path / "rules" / "orphan.md").write_text("o" * 200)
     (tmp_path / "agents" / "claude" / "CLAUDE.md").write_text("@../../rules/a.md\n@../../rules/b.md\n")
-    (tmp_path / "agents" / "gemini" / "GEMINI.md").write_text("g" * 700)
+    always_on = "---\ntrigger: always_on\n---\n" + "l" * 600
+    (tmp_path / "agents" / "antigravity" / "rules" / "ai-rules-language.md").write_text(always_on)
+    (tmp_path / "agents" / "antigravity" / "rules" / "ai-rules-shell.md").write_text(
+        "---\ntrigger: glob\n---\n" + "s" * 900
+    )
     (tmp_path / "agents" / "codex" / "AGENTS.md").write_text("c" * 1000)
     return tmp_path
 
@@ -224,3 +228,12 @@ def test_measure_context_keeps_the_plain_label_when_a_rule_has_no_paths(sample_r
     result = run_script("--root", str(sample_repo))
 
     assert "| rules/ directory | 3 |" in result.stdout
+
+
+def test_measure_context_counts_only_the_always_on_antigravity_rules(sample_repo):
+    result = run_script("--root", str(sample_repo))
+
+    assert result.returncode == 0
+    expected_bytes = len("---\ntrigger: always_on\n---\n") + 600
+    assert f"| Antigravity always_on rules | 1 | {expected_bytes} |" in result.stdout
+    assert "Gemini" not in result.stdout

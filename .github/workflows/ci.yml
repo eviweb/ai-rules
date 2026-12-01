@@ -90,7 +90,7 @@ jobs:
       - name: Run tests
         run: uv run pytest -v
 
-      - name: Verify flat files are in sync
+      - name: Verify generated files and skills
         run: uv run ai-rules verify
         env:
           AI_RULES_HOME: ${{ github.workspace }}

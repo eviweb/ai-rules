@@ -8,6 +8,7 @@ from ai_rules.forge import (
     RepoContext,
     check_states,
     find_pull_request,
+    parse_remote_url,
     release_info,
     remote_ref_sha,
     remote_tag_commit,
@@ -147,3 +148,52 @@ def test_find_pull_request_without_a_head_returns_the_latest_merged_pr(project: 
     pr = find_pull_request(context(project), "feat/x", None)
 
     assert pr is not None and pr.number == second
+
+
+
+def test_check_states_counts_an_expected_status_context_as_pending(project: Project) -> None:
+    project.commit_on_branch("feat/x", "a.txt", "a\n")
+    project.open_pull_request("feat/x")
+    project.set_state(checks={"1": [["CONTEXT_EXPECTED", "CONTEXT_SUCCESS", "CONTEXT_ERROR"]]})
+
+    assert check_states(context(project), 1) == ["PENDING", "SUCCESS", "ERROR"]
+
+
+def github_url_remote(project: Project, name: str = "github") -> None:
+    """Point *name* to a GitHub URL that git rewrites to the bare remote."""
+    project.git("remote", "set-url", name, "git@github.com:acme/project.git")
+    project.git("config", f"url.{project.remote}.insteadOf", "git@github.com:acme/project.git")
+
+
+def test_context_names_the_repository_from_the_remote_when_gh_cannot_choose(project: Project) -> None:
+    github_url_remote(project)
+    project.git("remote", "add", "fork", "git@github.com:someone/fork.git")
+    project.set_state(require_repo_flag=True)
+
+    ctx = context(project)
+
+    assert ctx.owner_repo == "acme/project"
+    assert find_pull_request(ctx, "main", project.head()) is None
+    assert runs_for(ctx, project.head()) == []
+    assert release_info(ctx, "9.9.9") is None
+
+
+def test_context_checks_gh_auth_only_for_the_remote_host(project: Project) -> None:
+    github_url_remote(project)
+    project.set_state(other_host_broken=True)
+
+    assert context(project).owner_repo == "acme/project"
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("git@github.com:acme/project.git", ("github.com", "acme/project")),
+        ("ssh://git@github.com/acme/project.git", ("github.com", "acme/project")),
+        ("https://github.com/acme/project", ("github.com", "acme/project")),
+        ("https://github.com/acme/project.git", ("github.com", "acme/project")),
+        ("/srv/git/project.git", None),
+    ],
+)
+def test_parse_remote_url(url: str, expected: tuple[str, str] | None) -> None:
+    assert parse_remote_url(url) == expected

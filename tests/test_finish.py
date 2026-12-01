@@ -414,3 +414,20 @@ def test_finish_checks_step_reports_its_progress(project: Project) -> None:
         ("checks", "1 pending (5 s)"),
         ("checks", "1 passed (10 s)"),
     ]
+
+
+def test_finish_names_the_repository_in_every_gh_call_when_there_are_several_remotes(project: Project) -> None:
+    from tests.test_forge import github_url_remote
+
+    github_url_remote(project)
+    project.git("remote", "add", "fork", "git@github.com:someone/fork.git")
+    project.set_state(require_repo_flag=True)
+    prepare(project)
+    ctx = resolve_context(project.path, remote="github", base=None, branch=None)
+    plan = finish_preconditions(ctx, None, ["README.md", "greet.py"])
+    clock = FakeClock()
+
+    run_steps(finish_steps(ctx, plan, poll_interval=5, registration_timeout=60, sleep=clock.sleep, clock=clock.time),
+              dry_run=False, echo=lambda line: None)
+
+    assert project.state()["prs"][0]["state"] == "MERGED"

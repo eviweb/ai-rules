@@ -317,3 +317,17 @@ def test_release_signs_the_tag_and_verifies_it_when_a_signing_key_is_configured(
 
     assert ["tag", "-s", "1.0.0", "-F", ".private/TAGGING_MESSAGE", sha] in project.git_calls()
     assert "-----BEGIN SSH SIGNATURE-----" in project.git("cat-file", "-p", "1.0.0")
+
+
+def test_release_names_the_repository_in_every_gh_call_when_there_are_several_remotes(project: Project) -> None:
+    from tests.test_forge import github_url_remote
+
+    github_url_remote(project)
+    project.git("remote", "add", "fork", "git@github.com:someone/fork.git")
+    project.set_state(require_repo_flag=True)
+    release_commit(project)
+    messages(project)
+
+    release(project)
+
+    assert project.state()["releases"]["1.0.0"]["isDraft"] is False

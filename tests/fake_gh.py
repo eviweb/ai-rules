@@ -70,6 +70,8 @@ def snapshot(series: dict[str, list[list[str]]], key: str, default: list[list[st
 
 
 def check_run(state: str) -> dict[str, str]:
+    if state.startswith("CONTEXT_"):
+        return {"__typename": "StatusContext", "state": state[len("CONTEXT_"):]}
     if state == "PENDING":
         return {"__typename": "CheckRun", "status": "IN_PROGRESS", "conclusion": ""}
     return {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": state}
@@ -116,12 +118,20 @@ def merge(state: dict[str, Any], number: str, opts: dict[str, str]) -> None:
 def handle(state: dict[str, Any], args: list[str]) -> str:
     opts = options(args)
     owner_repo = state["owner_repo"]
+    scoped = args[:2] in (["pr", "list"], ["pr", "create"], ["pr", "view"], ["pr", "merge"], ["run", "list"],
+                          ["release", "view"], ["release", "create"])
+    if state.get("require_repo_flag") and scoped and opts.get("repo") != owner_repo:
+        raise Fail(1, "multiple remotes detected. please specify which repo to use by providing the -R, --repo argument")
     match args[:2]:
         case ["auth", "status"]:
             if not state.get("authenticated", True):
                 raise Fail(1, "You are not logged into any GitHub hosts")
+            if state.get("other_host_broken") and opts.get("hostname") != "github.com":
+                raise Fail(1, "ghe.example.org: authentication failed")
             return "Logged in to github.com"
         case ["repo", "view"]:
+            if state.get("require_repo_flag") and (len(args) < 3 or args[2] != owner_repo):
+                raise Fail(1, "multiple remotes detected. please specify which repo to use")
             return json.dumps({"nameWithOwner": owner_repo, "defaultBranchRef": {"name": state["default_branch"]}})
         case ["pr", "list"]:
             prs = [pr_record(state, pr) for pr in state["prs"] if pr["headRefName"] == opts["head"]]

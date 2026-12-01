@@ -27,7 +27,7 @@ Common
 - **C6** After running a step, the command shall check the result against git or the GitHub API; if the result is not the expected one, it shall stop with exit code 1, name the step and what was found, and say that running the same command again resumes from there.
 - **C7** The commands shall never force anything: no `--force` push, no tag deletion or move, no `branch -D`, no history rewriting.
 - **C8** The remote shall default to the upstream of the branch, or to the only remote of the repository; with several remotes and no upstream, the command shall ask for `--remote`. The base shall default to the default branch of the GitHub repository; `--base` overrides it.
-- **C9** A precondition of both commands: `gh` is installed and authenticated for the repository host.
+- **C9** A precondition of both commands: `gh` is installed and authenticated for the host of the remote (only that host is checked). The GitHub repository is the one the remote URL names, passed to every `gh` call, so gh never has to choose among several remotes; a remote that is not an SSH or HTTPS URL falls back to gh's own choice.
 - **C10** In a terminal, each step shall show a running indicator from its start, rewritten in place by its status in colour (`ok` green, `done` grey, `failed` red); a long step shall show its progress (the checks step: counts by outcome and elapsed time). Without a terminal, or with `--quiet`, the output shall be one plain line per outcome; with `--no-color` or `NO_COLOR`, no colour; the log file never holds escape codes.
 
 `ai-rules finish [--branch <name>] [--base <branch>] [--remote <name>] [--modified-only] [--except <path>]… [--yes] [--dry-run] [<path>…]`

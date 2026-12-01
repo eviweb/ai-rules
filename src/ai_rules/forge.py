@@ -8,6 +8,7 @@ remote and GitHub, which the steps compare with what they expect.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -63,6 +64,18 @@ def gh_json(args: list[str], cwd: Path) -> Any:
     return json.loads(run(["gh", *args], cwd))
 
 
+_REMOTE_URL = re.compile(r"^(?:[\w.-]+@([\w.-]+):|(?:ssh|https?)://(?:[^@/]+@)?([\w.-]+)(?::\d+)?/)"
+                         r"([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
+
+
+def parse_remote_url(url: str) -> tuple[str, str] | None:
+    """``(host, owner/repo)`` of an SSH or HTTPS remote URL, or None for a local path or another form."""
+    match = _REMOTE_URL.match(url.strip())
+    if match is None:
+        return None
+    return match.group(1) or match.group(2), match.group(3)
+
+
 def _upstream_remote(top: Path, branch: str) -> str | None:
     result = _completed(["git", "config", "--get", f"branch.{branch}.remote"], top)
     return result.stdout.strip() or None
@@ -90,15 +103,23 @@ def resolve_context(cwd: Path, *, remote: str | None, base: str | None, branch: 
 
     if shutil.which("gh") is None:
         raise PreconditionFailed("gh is required: https://cli.github.com")
-    if _completed(["gh", "auth", "status"], top).returncode != 0:
-        raise PreconditionFailed("gh is not authenticated: run gh auth login")
-    repo = gh_json(["repo", "view", "--json", "nameWithOwner,defaultBranchRef"], top)
+    url = _completed(["git", "config", "--get", f"remote.{remote}.url"], top).stdout.strip()
+    host, named_repo = parse_remote_url(url) or ("github.com", None)
+    if _completed(["gh", "auth", "status", "--hostname", host], top).returncode != 0:
+        raise PreconditionFailed(f"gh is not authenticated on {host}: run gh auth login --hostname {host}")
+    view = ["repo", "view", *([named_repo] if named_repo else []), "--json", "nameWithOwner,defaultBranchRef"]
+    repo = gh_json(view, top)
     return RepoContext(
         top=top,
         remote=remote,
         base=base or repo["defaultBranchRef"]["name"],
         owner_repo=repo["nameWithOwner"],
     )
+
+
+def repo_flag(ctx: RepoContext) -> list[str]:
+    """``--repo owner/repo`` for gh commands, so gh never has to choose among several remotes."""
+    return ["--repo", ctx.owner_repo]
 
 
 def remote_ref_sha(ctx: RepoContext, ref: str) -> str | None:
@@ -119,7 +140,8 @@ def find_pull_request(ctx: RepoContext, branch: str, head: str | None) -> PullRe
     locally and on the remote), the latest merged pull request of the branch.
     """
     listed = gh_json(
-        ["pr", "list", "--head", branch, "--state", "all", "--json", "number,state,url,headRefOid,mergeCommit"],
+        ["pr", "list", "--head", branch, "--state", "all", "--json", "number,state,url,headRefOid,mergeCommit",
+         *repo_flag(ctx)],
         ctx.top,
     )
     prs = [
@@ -178,7 +200,8 @@ def changed_paths(ctx: RepoContext, files: tuple[str, ...]) -> list[str]:
 
 def _check_state(item: dict[str, str]) -> str:
     if item.get("__typename") == "StatusContext":
-        return item.get("state", "PENDING").upper()
+        state = item.get("state", "PENDING").upper()
+        return "PENDING" if state == "EXPECTED" else state
     if item.get("status", "").upper() != "COMPLETED":
         return "PENDING"
     return (item.get("conclusion") or "PENDING").upper()
@@ -186,13 +209,14 @@ def _check_state(item: dict[str, str]) -> str:
 
 def check_states(ctx: RepoContext, number: int) -> list[str]:
     """States of the pull request checks: ``PENDING`` or the conclusion (``SUCCESS``, ``FAILURE``...)."""
-    rollup = gh_json(["pr", "view", str(number), "--json", "statusCheckRollup"], ctx.top)["statusCheckRollup"]
+    rollup = gh_json(["pr", "view", str(number), "--json", "statusCheckRollup", *repo_flag(ctx)],
+                     ctx.top)["statusCheckRollup"]
     return [_check_state(item) for item in rollup]
 
 
 def runs_for(ctx: RepoContext, sha: str) -> list[str]:
     """States of the workflow runs of commit *sha*, as for ``check_states``."""
-    runs = gh_json(["run", "list", "--commit", sha, "--json", "status,conclusion"], ctx.top)
+    runs = gh_json(["run", "list", "--commit", sha, "--json", "status,conclusion", *repo_flag(ctx)], ctx.top)
     return [_check_state(run_item) for run_item in runs]
 
 
@@ -216,7 +240,7 @@ def remote_tag_commit(ctx: RepoContext, tag: str) -> str | None:
 
 
 def release_info(ctx: RepoContext, tag: str) -> dict[str, Any] | None:
-    result = _completed(["gh", "release", "view", tag, "--json", "tagName,isDraft,url"], ctx.top)
+    result = _completed(["gh", "release", "view", tag, "--json", "tagName,isDraft,url", *repo_flag(ctx)], ctx.top)
     if result.returncode != 0:
         if "release not found" in result.stderr:
             return None

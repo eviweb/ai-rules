@@ -23,6 +23,7 @@ from ai_rules.forge import (
     is_ancestor,
     local_ref_sha,
     remote_ref_sha,
+    repo_flag,
     run,
     staged_paths,
     status_entries,
@@ -219,7 +220,7 @@ def finish_steps(
     # pull request
     def pr_commands() -> list[list[str]]:
         return [["gh", "pr", "create", "--base", base, "--head", branch, "--title", plan.title,
-                 "--body-file", PR_BODY]]
+                 "--body-file", PR_BODY, *repo_flag(ctx)]]
 
     def pr_check() -> None:
         pr = state.pull_request()
@@ -240,7 +241,8 @@ def finish_steps(
     def merge_commands() -> list[list[str]]:
         pr = state.pull_request()
         return [["gh", "pr", "merge", str(pr.number) if pr else "<pull request>", "--merge",
-                 "--subject", f"Merge pull request from {plan.owner}/{branch}", "--body", plan.title]]
+                 "--subject", f"Merge pull request from {plan.owner}/{branch}", "--body", plan.title,
+                 *repo_flag(ctx)]]
 
     def merge_check() -> None:
         pr = state.merged()

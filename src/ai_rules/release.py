@@ -21,6 +21,7 @@ from ai_rules.forge import (
     release_info,
     remote_ref_sha,
     remote_tag_commit,
+    repo_flag,
     run,
     runs_for,
 )
@@ -176,7 +177,7 @@ def release_steps(
 
     def release_commands() -> list[list[str]]:
         return [["gh", "release", "create", version, "--title", version, "--notes-file", RELEASE_MESSAGE,
-                 "--verify-tag", "--latest"]]
+                 "--verify-tag", "--latest", *repo_flag(ctx)]]
 
     def release_check() -> None:
         if not published():

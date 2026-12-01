@@ -237,7 +237,7 @@ def _select_agents(repo_root: Path, agent_key: Optional[str]) -> dict:
                 f"Error: unknown agent '{agent_key}'. Available: {available}",
                 err=True,
             )
-            raise typer.Exit(1)
+            raise typer.Exit(2)
         return {agent_key: agents[agent_key]}
     return agents
 

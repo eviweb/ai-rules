@@ -35,8 +35,15 @@ Wait for the answer. Throwing the work away is not an option on this list: it ha
 ## 4. Prepare what the chosen way needs
 
 - **Commit message** in `.private/COMMIT_MESSAGE` (`core/commits.md`), covering every changed file.
-- **Pull request** title and body following the project's template (`ai-rules-pull-requests-and-issues`); a title with `!` goes in single quotes in shell commands.
-- **The command block**, adapted to this branch, files added one by one (never `git add -A` or `.`):
+- **Pull request** title and body following the project's template (`ai-rules-pull-requests-and-issues`); the title is the first line of the commit message, the body goes to `.private/PR_BODY.md`.
+- **On GitHub with `ai-rules` installed** (option 1): check the selection with `ai-rules finish --dry-run <paths>`, which changes nothing (the guard lets the dry run through and denies the real run), then give the user the line:
+
+```bash
+ai-rules finish <paths>    # files or directories, . for every change; --except <path> (repeatable), --modified-only
+```
+
+  It commits, pushes, opens the pull request, waits for the checks, merges with a merge commit, updates the base and deletes the branch, checking each step against git and GitHub.
+- **Otherwise** (another forge, `ai-rules` missing, or the user asks for it), **the command block**, adapted to this branch, files added one by one (never `git add -A` or `.`); a title with `!` goes in single quotes:
 
 ```bash
 git add <file> …
@@ -59,6 +66,7 @@ Merge commit (`--merge`) keeps the commit signatures (`core/git.md`). On another
 
 ## 5. After the user runs it
 
+- **`ai-rules finish` stopped**: read its error, fix the cause (failing checks: below), then give the `To resume:` line it printed.
 - **Checks fail**: read the failing job (`gh pr checks`, `gh run view --log-failed`), find the cause (`ai-rules-systematic-debugging`), fix it test-first, and give the next commit and push commands. A rejected push means the remote moved: investigate, never force-push unless the user asks for it on a personal branch.
 - **Review comments**: `ai-rules-receiving-code-review`.
 - **Merged**: confirm that the base is up to date and the branch is gone locally and on the remote (`git branch -d` fails if the PR was merged another way: check with `gh pr view <number> --json state -q .state`, then use `-D` with the user's agreement). Then propose cleaning what this work left in `.private/` (drafts, review packages, the plan once its progress is recorded): list the files, delete only on the user's go.

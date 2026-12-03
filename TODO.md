@@ -132,7 +132,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 
 ### R5 — Hooks (R5a in 0.10.0)
 - [x] R5a `pre-tool-guard` (spec `docs/specs/0001-pre-tool-guard.md`, pytest, latency p95 20 ms); after merge: `ai-rules update` and a live check in a new session
-- [ ] R5b `session-start` bootstrap (0.10.x or 0.11.0), after a period of use of 0.9.0: note missed skills in `.private/`, optionally a script counting skill invocations in the Claude Code transcripts
+- [x] R5b `session-start` bootstrap: decided 2026-12-03, not built (skills for the start of a task are invoked without it; the misses are at the end of the work); reopen if they persist, see `ROADMAP.md` phase 5 part B
 ### Finish and release commands (0.11.0, spec `docs/specs/0002-finish-and-release-commands.md`)
 - [x] `ai-rules finish`: checked, resumable steps from commit to branch deletion; guard denies it and `release` to the agent
 - [x] `ai-rules finish` path selection: directories, `--modified-only`, `--except` (repeatable)

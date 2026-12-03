@@ -322,7 +322,7 @@ Scope of 0.11.0 decided on 2026-12-01 (spec `docs/specs/0003-antigravity-agent.m
 | 0.9.0 | Phase 4 — process skills | No |
 | 0.10.0 | Phase 5 part A — pre-tool guard (part B decided on usage data: not built) | No |
 | 0.11.0 | Phase 6 part — Antigravity agent, capabilities document, extended `verify` (spec 0003); `ai-rules finish` and `release` (spec 0002, outside the phases) | Yes (gemini agent replaced by antigravity; migration by `ai-rules update`) |
-| 0.12.0 | To be decided on usage data: Phase 6 rest (permissions source, Codex execution policy and flat-file size); the phase 5 part B bootstrap is not retained | — |
+| 0.12.0 | Gaps seen in use (decided 2026-12-03): `finish` updates an existing pull request, metrics 0.10.0 and 0.11.0, tracker tidy-up, language split of the scoped rules with PHP and Rust; the rest of Phase 6 (permissions, Codex) waits for usage data, the phase 5 part B bootstrap is not retained | — |
 | 1.0.0 | Phase 7 gate passed, docs complete | — |
 
 Each phase follows the strict profile: one PR per phase item, merge commit, CI green, release commit bumps `VERSION` only.

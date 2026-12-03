@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- PHP and Rust rules (spec `docs/specs/0004-language-split.md`): `naming`, `error-handling`, `logging` and `testing` each gain a `-php` and a `-rust` file of about 0.5 KB, loaded on `*.php` and `*.rs` files (`testing-php` on `*Test.php` and `tests/**/*.php`, `testing-rust` on `tests/**/*.rs` and `tests.rs`; unit tests written inline in a Rust source are not matched). PHP follows PSR-1 and the PER Coding Style (the successor of PSR-12), PSR-3 and PHPUnit; the naming and error-handling files say that a style imposed by the project, such as the Moodle coding style, wins. Rust follows RFC 430, `thiserror` and `anyhow`, `tracing` and `cargo test`. The Codex flat file is now 56 KB
+
 ### Changed
 
 - `naming`, `error-handling`, `testing` and `logging` are split by language (spec `docs/specs/0004-language-split.md`): each keeps a common file (`rules/naming.md`, …) and gains one file per language (`naming-shell`, `-python`, `-js-ts`, `-go`; the same for `error-handling` and `testing`; `logging-python` and `logging-js-ts`), each with its own `paths:`. Reading a Python file loads 6.2 KB of these rules instead of 10.1 KB, no longer the shell, Go and JavaScript sections. No instruction was changed or reworded. `rules/` goes from 14 to 28 files; the Codex flat file grows by 1 KB (titles and notes of the new files); run `ai-rules update` to refresh the generated Antigravity and Codex files

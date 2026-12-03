@@ -32,6 +32,12 @@ When a row is checked, update its version, date and status in the same commit as
 | C4 model (Brown) | abstractions software system, container, component, code, plus people; system context, container, component and code diagrams, with system landscape, dynamic and deployment (no version published) | https://c4model.com/abstractions | 2026-11-26 | 24 | verified | writing-documents: diagrams |
 | EARS (Mavin) | first published 2009; ubiquitous, event-driven, state-driven, unwanted behaviour, optional feature and complex patterns | https://alistairmavin.com/ears/ | 2026-11-26 | 36 | verified | writing-documents: specifications |
 | Superpowers (obra/superpowers) | v7.0.2 @ 22f0b46 | https://github.com/obra/superpowers | 2026-11-24 | 3 | verified | skills derived from it (see `THIRD_PARTY.md`) |
+| PHP-FIG PER Coding Style | 3.0 (page title on php-fig.org; it extends and replaces PSR-12; the text was not opened) | https://www.php-fig.org/per/coding-style/ | 2026-12-03 | 12 | to confirm | rules: naming-php |
+| PHP-FIG PSR-1 and PSR-4 | PSR-1: StudlyCaps classes, upper-case constants, one class per file read in an archived copy; the camelCase rule for methods and PSR-4 were not read | https://www.php-fig.org/psr/psr-1/ | 2026-12-03 | 24 | to confirm | rules: naming-php |
+| PHP-FIG PSR-3 | logger interface: placeholders match context keys, an exception goes under the `exception` key (the meta document allows any `Throwable`) | https://www.php-fig.org/psr/psr-3/ | 2026-12-03 | 24 | verified | rules: logging-php |
+| PHPUnit | attributes `#[Test]` and `#[DataProvider]` since 10 (10.5 and 12.5 documentation pages) | https://docs.phpunit.de/en/10.5/attributes.html | 2026-12-03 | 12 | verified | rules: testing-php |
+| Rust API Guidelines, RFC 430 | casing rule C-CASE read in the search result, the casing table not opened | https://rust-lang.github.io/api-guidelines/naming.html | 2026-12-03 | 24 | to confirm | rules: naming-rust |
+| `thiserror`, `anyhow`, `tracing` | `tracing`: a library does not install a subscriber, `RUST_LOG` through `EnvFilter` (tracing-subscriber documentation); the guidance on `thiserror` for libraries and `anyhow` for applications was not found | https://docs.rs/tracing-subscriber/ | 2026-12-03 | 12 | to confirm | rules: error-handling-rust, logging-rust |
 
 ## Superpowers
 

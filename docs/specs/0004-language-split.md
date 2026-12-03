@@ -37,7 +37,7 @@ Layout
   | `testing` | `shell` (bats-core), `python`, `js-ts`, `go`, `php`, `rust` |
   | `logging` | `python`, `js-ts`, `php`, `rust` |
 
-  That is 4 common and 22 language files; `rules/` goes from 14 to 36 files.
+  That is 4 common and 22 language files; `rules/` goes from 14 to 36 files (28 after the first pull request, PHP and Rust add 8).
 - **L2** A language file shall hold only the section of its language, with the heading `# <Topic>: <Language>` (for example `# Naming: Python`), so that the Antigravity description of each file is distinct, and shall declare the `paths:` of its language:
 
   | Language | `paths:` (naming, error-handling, logging) | `paths:` (testing) |
@@ -56,7 +56,7 @@ Layout
 New content
 
 - **L5** Each PHP and Rust file shall be at most 1 KB, written from the standards below, which are added to `docs/sources.md` with the version used, the date read and the status:
-  - PHP: PSR-1 and PSR-12 (naming, layout), PSR-3 (logging), PHPUnit; exceptions as the error mechanism, typed, with the cause chained.
+  - PHP: PSR-1 and the PER Coding Style, which extends and replaces PSR-12 (naming, layout), PSR-3 (logging), PHPUnit; exceptions as the error mechanism, typed, with the cause chained.
   - Rust: the naming conventions of the Rust API Guidelines (RFC 430), `Result` and `?` with `thiserror` for libraries and `anyhow` for applications, `tracing` (or `log`) for logging, `cargo test` with unit tests in the module and integration tests under `tests/`.
 - **L6** `rules/naming-php.md` and `rules/error-handling-php.md` shall start with the line "A style imposed by the project (for example the Moodle coding style) wins over this file" and the other two PHP files shall not repeat it.
 

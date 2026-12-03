@@ -84,6 +84,8 @@ def _topic_rules(*languages: str) -> set[str]:
         ("src/ai_rules/cli.py", {"cli"} | _topic_rules("python")),
         ("src/app.ts", _topic_rules("js-ts")),
         ("cmd/main.go", {"naming", "naming-go", "error-handling", "error-handling-go", "logging"}),
+        ("src/Greeter.php", _topic_rules("php")),
+        ("src/lib.rs", _topic_rules("rust")),
         ("pyproject.toml", {"dependencies", "compatibility"}),
     ],
 )
@@ -98,6 +100,9 @@ def test_file_loads_exactly_the_expected_rules(path: str, expected: set[str]) ->
         ("tests/app.test.ts", {"tdd", "testing", "testing-js-ts"} | _topic_rules("js-ts")),
         ("pkg/app_test.go", {"tdd", "testing", "testing-go", "naming", "naming-go", "error-handling",
                              "error-handling-go", "logging"}),
+        ("tests/GreeterTest.php", {"tdd", "testing", "testing-php"} | _topic_rules("php")),
+        ("tests/greeter.rs", {"tdd", "testing", "testing-rust"} | _topic_rules("rust")),
+        ("src/tests.rs", {"testing", "testing-rust"} | _topic_rules("rust")),
         ("tests/run.bats", {"tdd", "testing", "testing-shell"}),
     ],
 )
@@ -142,3 +147,21 @@ def test_application_logging_is_not_loaded_for_shell_scripts() -> None:
 
 def test_release_workflow_is_not_loaded_by_reading_the_changelog() -> None:
     assert "release" not in rules_loaded_by("CHANGELOG.md")
+
+
+def test_php_and_rust_files_are_at_most_one_kilobyte() -> None:
+    too_big = [
+        f"{rule.name} ({rule.stat().st_size} bytes)"
+        for rule in sorted(RULES_DIR.glob("*-php.md")) + sorted(RULES_DIR.glob("*-rust.md"))
+        if rule.stat().st_size > 1024
+    ]
+
+    assert too_big == []
+
+
+def test_the_project_style_wins_over_the_php_naming_and_error_handling_rules() -> None:
+    notice = "A style imposed by the project (for example the Moodle coding style) wins over this file"
+
+    holders = sorted(rule.stem for rule in RULES_DIR.glob("*-php.md") if notice in rule.read_text())
+
+    assert holders == ["error-handling-php", "naming-php"]

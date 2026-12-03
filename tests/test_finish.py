@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from ai_rules.finish import (
@@ -9,6 +11,7 @@ from ai_rules.finish import (
     finish_preconditions,
     finish_report,
     finish_steps,
+    finish_summary,
     select_files,
 )
 from ai_rules.forge import RepoContext, resolve_context
@@ -232,6 +235,102 @@ def test_finish_with_a_reused_branch_name_opens_a_new_pull_request(project: Proj
 
     assert [pr["state"] for pr in project.state()["prs"]] == ["MERGED", "MERGED"]
     assert "greet.py" in project.git("ls-tree", "--name-only", "HEAD")
+
+
+# --- pull request update (F4.3) ---
+
+NEW_TITLE = "fix: greet by name"
+NEW_BODY = "## Summary\nGreets by name.\n"
+
+
+def pr_edit_calls(project: Project) -> list[list[str]]:
+    return [call for call in project.gh_calls() if call[:2] == ["pr", "edit"]]
+
+
+def reword(project: Project, title: str = NEW_TITLE, body: str = NEW_BODY) -> None:
+    """A second change on the branch, with a new commit message and pull request body."""
+    (project.path / "greet.py").write_text("print('hello, name')\n")
+    (project.path / ".private" / "COMMIT_MESSAGE").write_text(f"{title}\n\n- greet.py\n")
+    (project.path / ".private" / "PR_BODY.md").write_text(body)
+
+
+def test_finish_updates_the_title_and_body_of_the_open_pull_request_after_a_new_commit(project: Project) -> None:
+    prepare(project)
+    finish(project, ["README.md", "greet.py"], steps_slice=slice(0, 3))
+    reword(project)
+
+    lines = finish(project, ["greet.py"], steps_slice=slice(0, 3))
+
+    pr = project.state()["prs"][0]
+    assert (pr["title"], pr["body"]) == (NEW_TITLE, NEW_BODY)
+    assert len(project.state()["prs"]) == 1
+    assert lines[2].startswith("pull request: ok")
+
+
+def test_finish_leaves_an_up_to_date_pull_request_alone(project: Project) -> None:
+    prepare(project)
+    finish(project, ["README.md", "greet.py"], steps_slice=slice(0, 3))
+
+    lines = finish(project, [], steps_slice=slice(0, 3))
+
+    assert lines == ["commit: done", "push: done", "pull request: done"]
+    assert pr_edit_calls(project) == []
+
+
+def test_finish_ignores_line_ending_and_trailing_whitespace_differences_in_the_body(project: Project) -> None:
+    prepare(project)
+    finish(project, ["README.md", "greet.py"], steps_slice=slice(0, 3))
+    state = project.state()
+    state["prs"][0]["body"] = "## Summary\r\nGreeting."
+    project.gh_state.write_text(json.dumps(state))
+
+    lines = finish(project, [], steps_slice=slice(0, 3))
+
+    assert lines[2] == "pull request: done"
+    assert pr_edit_calls(project) == []
+
+
+def test_finish_does_not_edit_a_merged_pull_request_on_resume(project: Project) -> None:
+    prepare(project)
+    finish(project, ["README.md", "greet.py"], steps_slice=slice(0, 5))
+    (project.path / ".private" / "PR_BODY.md").write_text(NEW_BODY)
+
+    lines = finish(project, [])
+
+    assert lines[2] == "pull request: done"
+    assert pr_edit_calls(project) == []
+
+
+def test_finish_summary_announces_that_the_pull_request_will_be_updated(project: Project) -> None:
+    prepare(project)
+    finish(project, ["README.md", "greet.py"], steps_slice=slice(0, 3))
+    reword(project)
+    ctx, plan = plan_for(project, ["greet.py"])
+
+    summary = finish_summary(ctx, plan)
+
+    assert "pull request: #1 will get the new title and body" in summary
+
+
+def test_finish_summary_says_a_pull_request_will_be_opened_when_there_is_none(project: Project) -> None:
+    prepare(project)
+    ctx, plan = plan_for(project, ["README.md", "greet.py"])
+
+    assert "pull request: will be opened" in finish_summary(ctx, plan)
+
+
+def test_finish_dry_run_shows_the_pull_request_edit(project: Project) -> None:
+    prepare(project)
+    finish(project, ["README.md", "greet.py"], steps_slice=slice(0, 3))
+    reword(project)
+    ctx, plan = plan_for(project, ["greet.py"])
+    lines: list[str] = []
+    steps = finish_steps(ctx, plan, poll_interval=5, registration_timeout=60, sleep=lambda s: None,
+                         clock=lambda: 0.0)
+
+    run_steps(steps, dry_run=True, echo=lines.append)
+
+    assert any(line.startswith("pull request: would run: gh pr edit 1 --title") for line in lines)
 
 
 # --- checks (F4.4) ---

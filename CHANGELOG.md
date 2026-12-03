@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `ai-rules finish` updates the title and body of a pull request that is already open: after a fix commit on the same branch, the pull request used to keep the first title and body. The pull request step is now done when the pull request is merged, or open with the title (first line of `.private/COMMIT_MESSAGE`) and body (`.private/PR_BODY.md`) of the files; otherwise it runs `gh pr edit`. The files always win, so a title or body edited by hand on GitHub is overwritten; the summary and `--dry-run` say `will get the new title and body`. Spec 0002, F3 and F4 step 3
+
 ### Fixed
 
 - The pre-tool guard latency test no longer fails when the machine is busy: it compares the CPU time of the hook with that of a bare interpreter start measured in the same loop (budget 4.5 times), instead of wall-clock time against 50 ms, which reached 132 ms with eight busy processes. A second test checks that a hook burning CPU exceeds the budget; a smaller drift is not reliably detected. README and spec 0001 now say about 30 ms of CPU per command instead of 20 ms

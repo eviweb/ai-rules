@@ -271,7 +271,7 @@ Scope of 0.11.0 decided on 2026-12-01 (spec `docs/specs/0003-antigravity-agent.m
 
 #### Codex — after 0.11.0
 
-- [ ] Reduce the flat `~/.codex/AGENTS.md` to 32 KiB (today 50 KB: core and every scoped rule inlined; Codex has no conditional rules); re-check whether `project_doc_max_bytes` applies to the global file (the documentation does not say), drop the config patch if it does not, keep migration in `remove`
+- [ ] Reduce the flat `~/.codex/AGENTS.md` (today 56 KB, about 20k tokens in every Codex session: core and every scoped rule inlined; Codex has no conditional rules). Experiment of 2026-12-03 (codex-cli 0.173.0): `project_doc_max_bytes` does not apply to the global file, which is read whole, so 32 KiB is no longer a requirement; the lever is the token cost, for example a language filter now that the rules are split. The config patch only silences a warning: keep or drop it, keep migration in `remove`
 - [ ] Execution policy `~/.codex/rules/ai-rules.rules` (never touch `default.rules`, written by the interface) generated from the same source as the Claude permission lists; rules are experimental in Codex (`prefix_rule`, decisions `allow`, `prompt`, `forbidden`)
   - CI: `codex execpolicy check --pretty --rules agents/codex/ai-rules.rules -- <cmd>` against a fixture list of allowed and blocked commands
 
@@ -282,7 +282,7 @@ Scope of 0.11.0 decided on 2026-12-01 (spec `docs/specs/0003-antigravity-agent.m
 - [x] Provenance header in generated files, without a version (with symlinks the file read is the repository's; a version would change every generated file at each bump)
 - [x] `verify` extended to skills and Antigravity rule outputs, every agent by default
 
-**Acceptance (0.11.0):** `ai-rules verify` green for Claude Code, Codex and Antigravity (met); generated Antigravity rules within 24,000 bytes each and 20,000 tokens for `always_on` (met: largest 6.2 KB, always-on ~4.0k tokens). Codex flat file ≤ 32 KiB: moved after 0.11.0 with the Codex items.
+**Acceptance (0.11.0):** `ai-rules verify` green for Claude Code, Codex and Antigravity (met); generated Antigravity rules within 24,000 bytes each and 20,000 tokens for `always_on` (met: largest 6.2 KB, always-on ~4.0k tokens). Codex flat file ≤ 32 KiB: moved after 0.11.0 with the Codex items, then dropped as a requirement (the global file is not cut, 2026-12-03).
 
 ---
 

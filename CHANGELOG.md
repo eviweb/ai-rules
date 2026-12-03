@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- The pre-tool guard latency test no longer fails when the machine is busy: it compares the CPU time of the hook with that of a bare interpreter start measured in the same loop (budget 4.5 times), instead of wall-clock time against 50 ms, which reached 132 ms with eight busy processes. A second test checks that a hook importing six more modules exceeds the budget. README and spec 0001 now say about 30 ms of CPU per command instead of 20 ms
+- The pre-tool guard latency test no longer fails when the machine is busy: it compares the CPU time of the hook with that of a bare interpreter start measured in the same loop (budget 4.5 times), instead of wall-clock time against 50 ms, which reached 132 ms with eight busy processes. A second test checks that a hook burning CPU exceeds the budget; a smaller drift is not reliably detected. README and spec 0001 now say about 30 ms of CPU per command instead of 20 ms
 
 ## [0.11.0] - 2026-12-01
 

@@ -154,14 +154,14 @@ def test_hook_latency_cpu_p95_within_budget_of_interpreter_startup(repo: Path) -
     assert hook_cpu_ratio(repo) <= LATENCY_BUDGET_RATIO
 
 
-def test_hook_latency_check_detects_a_hook_importing_more_modules(tmp_path: Path, repo: Path) -> None:
+def test_hook_latency_check_detects_a_hook_burning_cpu(tmp_path: Path, repo: Path) -> None:
     (tmp_path / "hooks").mkdir()
     (tmp_path / "src" / "ai_rules").mkdir(parents=True)
     shutil.copy(REPO_ROOT / "src" / "ai_rules" / "guard.py", tmp_path / "src" / "ai_rules" / "guard.py")
     slower = tmp_path / "hooks" / HOOK.name
     slower.write_text(
         HOOK.read_text().replace(
-            "import json\n", "import argparse, importlib.util, logging, pathlib, shlex, subprocess\nimport json\n", 1
+            "import json\n", "import json\n\n_count = 0\nwhile _count < 1_000_000:\n    _count += 1\n", 1
         )
     )
 

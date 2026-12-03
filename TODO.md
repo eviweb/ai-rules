@@ -152,7 +152,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] `ai-rules finish` updates the title and body of the pull request that already exists (spec 0002, F4 step 3): after a failed check or a review fix, the new commit lands on a pull request still showing the first title and body
 - [x] `docs/metrics/0.10.0.md` and `docs/metrics/0.11.0.md` (`scripts/measure-context.sh`): the 1.0.0 gate needs the metrics of every version
 - [x] Tidy `TODO.md` and `ROADMAP.md`: tick what is done (TDD scope clause for config and infra, to confirm), align the passages that still describe the session-start bootstrap as planned
-- [ ] Language split of `naming`, `error-handling`, `testing`, `logging` (R4 item), adding PHP and Rust; to size and specify first: the Codex flat file grows if each language stays inlined
+- [ ] Language split of `naming`, `error-handling`, `testing`, `logging` (R4 item), adding PHP and Rust: spec `docs/specs/0004-language-split.md` (approach: one rule file per language; the Codex flat file grows to about 58 KB, dealt with by the Codex 32 KiB item)
 - After the four: stock-taking, then decide Codex 32 KiB (start with an experiment: does Codex cut the global file?), evals and permissions
 ### R7 — Evals and measurement (gate for 1.0.0)
 - [ ] `writing-rules-and-skills` with an optimizing-prompts procedure taken from `ai-custom/prompts/ai-engineering-expert.md` (keep the language, never invent requirements, flag ambiguity); archive `ai-custom` afterwards

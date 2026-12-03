@@ -61,7 +61,7 @@ ai-rules/
 │   ├── ci.md                     # paths: [".github/workflows/**", ".forgejo/workflows/**"]
 │   └── ...
 ├── skills/                       # ON DEMAND — procedures invoked by task type
-│   ├── using-ai-rules/           # bootstrap, injected at session start
+│   ├── using-ai-rules/           # bootstrap, injected at session start (not built, see phase 5 part B)
 │   ├── brainstorming/
 │   ├── writing-plans/
 │   ├── executing-plans/
@@ -77,7 +77,7 @@ ai-rules/
 │   ├── hardening-ci/             # from ci.md + templates/ci-triggers.md
 │   └── writing-rules-and-skills/ # meta: how to author/test ai-rules content
 ├── hooks/
-│   ├── session-start             # injects using-ai-rules on startup|clear|compact
+│   ├── session-start             # (not built, see phase 5 part B) would inject using-ai-rules on startup|clear|compact
 │   └── pre-tool-guard            # blocks destructive commands, gates commit/push
 ├── settings/
 │   └── claude.fragment.json      # keys owned by ai-rules, merged (not symlinked)
@@ -93,12 +93,12 @@ ai-rules/
 | Layer | Loaded when | Budget | Mechanism (Claude Code) |
 |-------|-------------|--------|-------------------------|
 | Core | Every session | ≤ 200 lines / ≤ 10 KB | `@core/*.md` from `CLAUDE.md` |
-| Bootstrap | Every session, re-injected after compaction | ≤ 3 KB | `SessionStart` hook, matcher `startup\|clear\|compact` |
+| Bootstrap (not built, phase 5 part B) | Every session, re-injected after compaction | ≤ 3 KB | `SessionStart` hook, matcher `startup\|clear\|compact` |
 | Scoped rules | Agent reads a matching file | ≤ 6 KB each | `~/.claude/rules/*.md` with `paths:` frontmatter |
 | Skills | Task matches the skill description | `SKILL.md` ≤ 8 KB; long references in sibling files | `~/.claude/skills/<name>/SKILL.md` |
 | Skill references | Explicitly requested by the skill | unbounded, read on demand | Files next to `SKILL.md` |
 
-Expected outcome: always-on context drops from ~65 KB to ≤ 13 KB (core + bootstrap), i.e. roughly −80 %.
+Expected outcome: always-on context drops from ~65 KB to ≤ 13 KB (core + bootstrap), i.e. roughly −80 %. Reached without the bootstrap: core and the skills listing weigh about 6k tokens (`docs/metrics/0.11.0.md`).
 
 ---
 
@@ -165,7 +165,7 @@ Expected outcome: always-on context drops from ~65 KB to ≤ 13 KB (core + boots
   - `ai-rules-quality-dimensions` (from `quality`; the full text is in `references/dimensions/`, one file per dimension, because `quality.md` exceeds the 8 KB limit of a `SKILL.md`)
   - `ai-rules-reviewing-changes` (from `review`)
   - `ai-rules-pull-requests-and-issues` (from `pr`, `issues`)
-- [ ] Skills index in `CLAUDE.md` (3–5 lines naming each skill with its trigger): moved to Phase 3, when the rules are unloaded; redundant with the automatic skill listing while they are loaded, and it would leak into the Codex flat file before the generator handles skills
+- [x] Skills index in `CLAUDE.md` (3–5 lines naming each skill with its trigger): moved to Phase 3 and done there, when the rules are unloaded; redundant with the automatic skill listing while they are loaded, and it would leak into the Codex flat file before the generator handles skills
 
 **Known cost until Phase 3:** the transition skills duplicate rules that are still loaded at launch. The listing costs about 0.3k tokens (measured, `docs/metrics/0.7.0.md`); invoking a skill adds its text on top of the same text already in context (worst case `ai-rules-quality-dimensions` with its reference, about +3.2k). Accepted for the additive 0.7.0, bounded to the 0.7.0 → 0.8.0 window and guarded by the parity test.
 
@@ -182,8 +182,8 @@ Expected outcome: always-on context drops from ~65 KB to ≤ 13 KB (core + boots
 - [x] Add `paths:` frontmatter to file-type rules (`shell`, `ci`, `api`, `logging`, `error-handling`, `naming`, `editor`, `testing`)
 - [x] Unload task-type material now hosted by skills: `review`, `pr`, `issues`, `quality` (Phase 2 transition skills), and later the Phase 4 skills (`release`, `changelog`, `versioning`, `docs`, `dependencies`, `compatibility` stay path-scoped until then)
 - [x] Targeted condensation, only what `core/` needs to meet its budget (`git`, `security`, `commits` gate): the six core candidates weigh 11.5 KB against a 10 KB budget. No global rewrite of the other rules: they load on demand, so the saving is small and the risk of changing a rule's meaning is not worth it (decision 2026-11-23). Guard: an invariants test lists the normative statements of the core (e.g. never commit autonomously, propose before implementing, English only) and fails when one disappears; the removed rationale stays in git history and, where useful, in a skill reference
-- [ ] Split `naming`, `error-handling`, `logging` by language only if the measured saving justifies it (separate PR, after the classification)
-- [x] Skills index in `CLAUDE.md` (3–5 lines naming each skill with its trigger), moved from Phase 2, until the Phase 5 bootstrap hook injects it
+- [x] Split `naming`, `error-handling`, `logging` by language only if the measured saving justifies it: decided 2026-12-03, planned for 0.12.0 with `testing`, PHP and Rust (`TODO.md`)
+- [x] Skills index in `CLAUDE.md` (3–5 lines naming each skill with its trigger), moved from Phase 2, (the Phase 5 bootstrap hook was not built, so the index stays)
 - [x] Generator: Codex flat file = core + scoped rules inlined with an "Applies when working on" note (the skill index is not inlined: Codex lists its native skills); Gemini, which has no skills, gets the same plus the skill texts. Both come from templates (`flat_source`)
 - [x] CI size budgets (new tests in `test_rules_integrity.py`):
   - core ≤ 200 lines and ≤ 10 KB
@@ -209,7 +209,7 @@ Adaptation rules applying to every skill below:
 
 | Skill | Source | Adaptation |
 |-------|--------|------------|
-| `using-ai-rules` | `using-superpowers` | Bootstrap: lists skills, states "check for a matching skill before acting", reminds the commit gate; ≤ 3 KB |
+| `using-ai-rules` (not built, phase 5 part B) | `using-superpowers` | Bootstrap: lists skills, states "check for a matching skill before acting", reminds the commit gate; ≤ 3 KB |
 | `brainstorming` | `brainstorming` | Keep question-first flow and chunked design playback; small changes agreed in chat, larger ones produce `docs/design/<topic>.md`; skip for ops one-liners |
 | `writing-plans` | `writing-plans` | 2–5 min tasks, exact paths, verification step per task; **word budget** per task (Superpowers v6 cut test content ~62 %); plan stored in `.private/plans/` (untracked) unless the user asks otherwise |
 | `executing-plans` | `executing-plans` | **Default execution mode** (inline, cheapest); checkpoint every N tasks with commit proposal; final self-review |
@@ -304,7 +304,7 @@ Scope of 0.11.0 decided on 2026-12-01 (spec `docs/specs/0003-antigravity-agent.m
 ### Phase 8 — Wording and consistency cleanup (alongside Phases 2–4)
 
 - [ ] Agent-neutral rules: move "Claude Code commit workflow" into a Claude-specific section of `agents/claude/CLAUDE.md` or the bootstrap skill
-- [ ] TDD scope clause in core (`principles.md` or `tdd` skill) to cover config/infra work
+- [x] TDD scope clause to cover config/infra work (in `rules/tdd.md` and `ai-rules-test-driven-development`)
 - [ ] Remove duplication between `security.md`, `quality.md` and `error-handling.md` (single owner per topic, others link to it)
 - [ ] Update `README.md` (structure, loading model, budgets), `CHANGELOG.md`, `TODO.md` (replace done/obsolete items, point to this roadmap)
 - [ ] Decide the fate of `templates/ci-triggers.md`: becomes a reference file of the `hardening-ci` skill

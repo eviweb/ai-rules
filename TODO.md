@@ -102,7 +102,7 @@
 - [x] Stale top-level link detection (`status` reports, `update` removes links ai-rules no longer declares, like stale skill links)
 - [x] Skills index in `CLAUDE.md` (four lines, one per skill, checked by a test)
 - [x] Targeted condensation of what `core/` needs to meet its budget, with an invariants test; no global rewrite
-- [ ] Language split of `naming`/`error-handling`/`logging` only if measured worthwhile (not done in 0.8.0: scoped rules already load only on matching source files)
+- [x] Language split of `naming`/`error-handling`/`logging` only if measured worthwhile (not done in 0.8.0; decided 2026-12-03, see the 0.12.0 section)
 ### R4 — Process skills adapted from Superpowers (0.9.0)
 Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` pinned to Superpowers v7.0.2 (`22f0b46`, MIT verified), no skill commits. Deferred: `using-ai-rules` (R5 hook), `subagent-execution` (after R7 evals), `writing-rules-and-skills` (R7). Gemini does not receive these skills before phase 6.
 - [x] PR A: `THIRD_PARTY.md` (MIT notice) and `ai-rules-verification-before-completion`
@@ -151,7 +151,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 ### 0.12.0 — Close the gaps seen in use (decided 2026-12-03)
 - [x] `ai-rules finish` updates the title and body of the pull request that already exists (spec 0002, F4 step 3): after a failed check or a review fix, the new commit lands on a pull request still showing the first title and body
 - [x] `docs/metrics/0.10.0.md` and `docs/metrics/0.11.0.md` (`scripts/measure-context.sh`): the 1.0.0 gate needs the metrics of every version
-- [ ] Tidy `TODO.md` and `ROADMAP.md`: tick what is done (TDD scope clause for config and infra, to confirm), align the passages that still describe the session-start bootstrap as planned
+- [x] Tidy `TODO.md` and `ROADMAP.md`: tick what is done (TDD scope clause for config and infra, to confirm), align the passages that still describe the session-start bootstrap as planned
 - [ ] Language split of `naming`, `error-handling`, `testing`, `logging` (R4 item), adding PHP and Rust; to size and specify first: the Codex flat file grows if each language stays inlined
 - After the four: stock-taking, then decide Codex 32 KiB (start with an experiment: does Codex cut the global file?), evals and permissions
 ### R7 — Evals and measurement (gate for 1.0.0)
@@ -159,7 +159,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [ ] `evals/` with 3 reference tasks, metrics per version in `docs/metrics/`, regression thresholds
 ### R8 — Wording and consistency cleanup (alongside R2–R4)
 - [ ] Project instructions template (from `ai-custom/prompts/templates/project-prompt.md`) as a reference of `ai-rules-starting-a-project`; optional line on shell aliases and completion in `cli.md`
-- [ ] Agent-neutral rules, TDD scope clause, single owner per topic, docs refresh, fate of `templates/ci-triggers.md`
+- [ ] Agent-neutral rules, single owner per topic, docs refresh, fate of `templates/ci-triggers.md` (TDD scope clause done: `rules/tdd.md`)
 - [x] `tdd.md`: make the Refactor step explicit (done in R4, PR C1) (after green, review the diff, name what was simplified or state "nothing to refactor")
 
 ---

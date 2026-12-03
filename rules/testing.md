@@ -5,6 +5,8 @@ paths:
   - "**/*.test.{js,ts}"
   - "**/*_test.go"
   - "**/*.bats"
+  - "**/*Test.php"
+  - "**/tests.rs"
 ---
 # Testing
 

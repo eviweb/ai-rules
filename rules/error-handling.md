@@ -4,6 +4,8 @@ paths:
   - "**/*.py"
   - "**/*.{js,ts,tsx}"
   - "**/*.go"
+  - "**/*.php"
+  - "**/*.rs"
 ---
 # Error Handling
 

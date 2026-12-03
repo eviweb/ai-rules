@@ -3,6 +3,8 @@ paths:
   - "**/*.py"
   - "**/*.{js,ts,tsx}"
   - "**/*.go"
+  - "**/*.php"
+  - "**/*.rs"
 ---
 # Logging (application-level)
 

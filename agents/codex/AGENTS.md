@@ -146,7 +146,7 @@ Run `git branch -d <branch>`; it works because merge commits keep the SHAs reach
 ## Topic rules (apply when working on the matching files)
 # Naming Conventions
 
-*Applies when working on: `**/*.sh`, `**/*.py`, `**/*.{js,ts,tsx}`, `**/*.go`.*
+*Applies when working on: `**/*.sh`, `**/*.py`, `**/*.{js,ts,tsx}`, `**/*.go`, `**/*.php`, `**/*.rs`.*
 
 The conventions of each language are in `rules/naming-<language>.md`.
 
@@ -199,9 +199,32 @@ The conventions of each language are in `rules/naming-<language>.md`.
 - Filenames: `snake_case.go` (e.g. `http_client.go`); test files: `snake_case_test.go`
 - Packages: short, lowercase, single word — no underscores, no camelCase (e.g. `httputil`, `auth`)
 - Avoid stutter: don't repeat the package name in exported identifiers (e.g. prefer `http.Client` over `http.HttpClient`)
+# Naming: PHP
+
+*Applies when working on: `**/*.php`.*
+
+A style imposed by the project (for example the Moodle coding style) wins over this file.
+
+- `PascalCase` — classes, interfaces, traits, enums and enum cases
+- `camelCase` — methods and properties (PSR-1)
+- `UPPER_CASE` — class constants
+- Variables and parameters: `camelCase` or `snake_case`, one per project, never mixed
+- One class per file, named after the class (`UserRepository.php`); namespaces follow the directory tree (PSR-4)
+- Boolean names read as a question: `isActive`, `hasAccess`
+# Naming: Rust
+
+*Applies when working on: `**/*.rs`.*
+
+Follow RFC 430 (Rust API Guidelines):
+- `UpperCamelCase` — types, traits, enum variants
+- `snake_case` — functions, methods, variables, modules, crate and file names (`http_client.rs`)
+- `SCREAMING_SNAKE_CASE` — constants and statics
+- Lifetimes short and lowercase (`'a`), type parameters short and uppercase (`T`, `E`)
+- An acronym counts as one word: `Uuid`, not `UUID`
+- Conversions: `as_` (cheap, borrowed), `to_` (costly), `into_` (consumes); a getter has no `get_` prefix (`name()`)
 # Error Handling
 
-*Applies when working on: `**/*.sh`, `**/*.py`, `**/*.{js,ts,tsx}`, `**/*.go`.*
+*Applies when working on: `**/*.sh`, `**/*.py`, `**/*.{js,ts,tsx}`, `**/*.go`, `**/*.php`, `**/*.rs`.*
 
 The conventions of each language are in `rules/error-handling-<language>.md`.
 
@@ -328,9 +351,34 @@ Rules:
       log.Fatalf("Error: %v", err)
   }
   ```
+# Error Handling: PHP
+
+*Applies when working on: `**/*.php`.*
+
+A style imposed by the project (for example the Moodle coding style) wins over this file.
+
+- Throw exceptions for failures; do not return `false` or `null` to signal an error where an exception fits
+- Throw specific classes (extending `\RuntimeException` or `\LogicException`), never a bare `\Exception`
+- Chain the cause with the `previous` argument:
+  ```php
+  throw new ConfigException("Cannot read $path", 0, $e);
+  ```
+- Catch at the boundary that can add context or recover; never an empty `catch`
+- Do not use the `@` suppression operator
+- Entry points: catch what escapes, print a short message to stderr and exit non-zero; never show a stack trace to end users
+# Error Handling: Rust
+
+*Applies when working on: `**/*.rs`.*
+
+- Return `Result`; use `panic!`, `unwrap()` and `expect()` only for a broken invariant, with a message saying which one
+- Propagate with `?`, adding context at each layer
+- Libraries: a typed error enum derived with `thiserror`, keeping the source error (`#[from]` or `#[source]`)
+- Applications: `anyhow::Result` with `.context("doing X")`
+- Never compare error strings; match on the variant
+- `main` returns a `Result` or prints `Error: ...` to stderr and exits non-zero; no panic message reaches the user
 # Logging (application-level)
 
-*Applies when working on: `**/*.py`, `**/*.{js,ts,tsx}`, `**/*.go`.*
+*Applies when working on: `**/*.py`, `**/*.{js,ts,tsx}`, `**/*.go`, `**/*.php`, `**/*.rs`.*
 
 Applies to non-CLI projects (libraries, services, daemons, APIs). For CLI-specific logging see `rules/cli.md`. The guidance of each language is in `rules/logging-<language>.md`.
 
@@ -398,6 +446,24 @@ When the project runs in a multi-instance or production environment, document th
 
 - Use a structured logger (e.g. `pino`, `winston`) — never `console.log()` in production code
 - Configure log level via `LOG_LEVEL` env var
+# Logging: PHP
+
+*Applies when working on: `**/*.php`.*
+
+- Log through a PSR-3 `LoggerInterface` (Monolog is the usual implementation); never `echo`, `print_r()` or `error_log()` for application logs
+- Inject the logger; do not build it inside a class
+- Keep the message constant and put the data in the context array: `$logger->error('Cannot read config', ['path' => $path])`
+- Pass an exception under the `exception` context key
+# Logging: Rust
+
+*Applies when working on: `**/*.rs`.*
+
+- Use the `tracing` crate (or `log` with a backend such as `env_logger`); never `println!` or `eprintln!` for application logs
+- A library emits events and never installs a subscriber; the binary installs it once at startup
+- Use structured fields, not formatted strings: `tracing::error!(path = %path, "cannot read config")`
+- Set the level with `RUST_LOG` (`EnvFilter`)
+- Record an error as a field (`error = %err`) instead of interpolating it
+- Skip secrets in `#[instrument]` spans: `skip(password)`
 # Shell Scripts
 
 *Applies when working on: `**/*.sh`, `**/*.bash`, `bin/**`, `scripts/**`.*
@@ -643,7 +709,7 @@ Use cursor-based pagination for large or frequently updated collections; use off
 - Document all endpoints, request/response schemas, error codes, and auth requirements
 # Testing
 
-*Applies when working on: `tests/**`, `**/test_*.py`, `**/*.test.{js,ts}`, `**/*_test.go`, `**/*.bats`.*
+*Applies when working on: `tests/**`, `**/test_*.py`, `**/*.test.{js,ts}`, `**/*_test.go`, `**/*.bats`, `**/*Test.php`, `**/tests.rs`.*
 
 Complements `rules/tdd.md` (which mandates TDD and the Red-Green-Refactor cycle). This file covers test structure, naming and coverage; the conventions of each language are in `rules/testing-<language>.md`.
 
@@ -791,6 +857,25 @@ addopts = "--cov=src --cov-fail-under=80"
   ```
 - Use `t.Helper()` in helper functions to get accurate failure line numbers
 - Prefer `testify/assert` over raw `t.Error` for readability
+# Testing: PHP (PHPUnit)
+
+*Applies when working on: `**/*Test.php`, `tests/**/*.php`.*
+
+- One test class per class under test, named `<Class>Test`, in `tests/` mirroring `src/`
+- Test methods name the scenario and the expected outcome; use the `#[Test]` attribute or the `test` prefix, one style per project
+- Use data providers (`#[DataProvider]`) for repetitive cases
+- Isolate with `setUp()` and `tearDown()`; never share state between tests
+- Use test doubles (`createMock`) at the boundaries, never for the class under test
+# Testing: Rust (cargo test)
+
+*Applies when working on: `tests/**/*.rs`, `**/tests.rs`.*
+
+- Unit tests sit in the module they test, in a `#[cfg(test)] mod tests` block; integration tests in `tests/`, one file per area, through the public API only
+- Test names state the scenario and the outcome: `parses_empty_input_as_none`
+- Return `Result<(), E>` from a test and use `?` instead of `unwrap()`
+- Use `#[should_panic(expected = "...")]` only for panics that belong to the contract
+- Table-driven cases: loop over `(input, want)` tuples and name the case in the assertion message
+- Doc examples are tests too: run everything with `cargo test`
 # Test-Driven Development
 
 *Applies when working on: `tests/**`, `**/test_*.py`, `**/*.test.{js,ts}`, `**/*_test.go`, `**/*.bats`.*

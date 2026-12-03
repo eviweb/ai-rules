@@ -31,7 +31,7 @@ ai-rules/
 │   └── antigravity/
 │       └── rules/          # One Antigravity rule per core/ and rules/ file (generated)
 ├── core/                   # Always-loaded core rules (5 files, ≤ 200 lines / 10 KiB)
-├── rules/                  # Scoped rules (`paths:` frontmatter, loaded when a matching file is touched); naming, error-handling, testing and logging are a common file plus one file per language (`naming-python.md`, `testing-go.md`, …)
+├── rules/                  # Scoped rules (`paths:` frontmatter, loaded when a matching file is touched); naming, error-handling, testing and logging are a common file plus one file per language (`naming-python.md`, `testing-go.md`, …) for shell, Python, JavaScript/TypeScript, Go, PHP and Rust
 │   ├── naming.md
 │   ├── tdd.md
 │   ├── testing.md

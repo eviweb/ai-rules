@@ -128,7 +128,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] PR G1: `docs/metrics/0.9.0.md`, README, CHANGELOG, listing budget test (5 KiB)
 - [x] PR G2: release 0.9.0 (`release/0.9.0`, first run of `ai-rules-releasing`)
 - [x] After 0.9.0: narrow `rules/docs.md` to the doc-sync duties; its project-setup part (`.gitignore` template, community files, `TODO.md` structure) is already in `ai-rules-starting-a-project` and makes a `VERSION` read cost ~1.6k of its ~2.1k (`docs/metrics/0.9.0.md`)
-- [ ] After 0.9.0: per-language split of `naming`, `error-handling`, `testing`, `logging` with the same manifest-driven mechanism, adding Rust and PHP (a read of one `.py` file loads about 7 KB of other languages today); this also covers the cost of `logging` on test files, which is not narrowed by path
+- [x] After 0.9.0: per-language split of `naming`, `error-handling`, `testing`, `logging` with the same manifest-driven mechanism, adding Rust and PHP (a read of one `.py` file loads about 7 KB of other languages today); this also covers the cost of `logging` on test files, which is not narrowed by path
 
 ### R5 — Hooks (R5a in 0.10.0)
 - [x] R5a `pre-tool-guard` (spec `docs/specs/0001-pre-tool-guard.md`, pytest, latency p95 20 ms); after merge: `ai-rules update` and a live check in a new session
@@ -152,7 +152,8 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] `ai-rules finish` updates the title and body of the pull request that already exists (spec 0002, F4 step 3): after a failed check or a review fix, the new commit lands on a pull request still showing the first title and body
 - [x] `docs/metrics/0.10.0.md` and `docs/metrics/0.11.0.md` (`scripts/measure-context.sh`): the 1.0.0 gate needs the metrics of every version
 - [x] Tidy `TODO.md` and `ROADMAP.md`: tick what is done (TDD scope clause for config and infra, to confirm), align the passages that still describe the session-start bootstrap as planned
-- [ ] Language split of `naming`, `error-handling`, `testing`, `logging` (R4 item), adding PHP and Rust: spec `docs/specs/0004-language-split.md` (approach: one rule file per language; the Codex flat file grows to about 58 KB, dealt with by the Codex 32 KiB item)
+- [x] Language split of `naming`, `error-handling`, `testing`, `logging` (R4 item), adding PHP and Rust: spec `docs/specs/0004-language-split.md` (approach: one rule file per language; the Codex flat file grows to about 58 KB, dealt with by the Codex 32 KiB item)
+- [ ] After the split: measure with `/context` the rules loaded by reading one `.py` file and one `test_*.py` file in a fresh session, record it in `docs/metrics/0.12.0.md` (spec 0004, T3); if the cost per rule file outweighs the bytes saved, reconsider the split
 - After the four: stock-taking, then decide Codex 32 KiB (start with an experiment: does Codex cut the global file?), evals and permissions
 ### R7 — Evals and measurement (gate for 1.0.0)
 - [ ] `writing-rules-and-skills` with an optimizing-prompts procedure taken from `ai-custom/prompts/ai-engineering-expert.md` (keep the language, never invent requirements, flag ambiguity); archive `ai-custom` afterwards

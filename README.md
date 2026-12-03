@@ -240,7 +240,7 @@ The permission rules above match every subcommand of a compound command, but not
 - asks for `find -delete`, `find -exec rm`, `shred`, `git push --force-with-lease`, and inline Python, Perl, Ruby or Node code that uses a deletion or process primitive (`rmtree`, `unlink`, `remove`, `rmdir`, `os.system`, `subprocess`, `rm -`);
 - lets the agent run `git commit` only as `git commit -s -F .private/COMMIT_MESSAGE` with a non-empty reviewed message and no `git -c` setting that would skip your commit hooks, signature or identity (`core.hooksPath`, `commit.gpgSign`, `user.*`); you still confirm it.
 
-It never allows anything, so it can only make the rules stricter. It needs `python3` (standard library only, about 20 ms per command); if `python3` is missing or the hook fails, Claude Code shows a hook error and the permission rules still apply. `ai-rules status claude` shows its link, registration and `python3`. To turn it off, remove its entry from `hooks.PreToolUse` in `~/.claude/settings.json` (an `ai-rules update` adds it back). Specification: `docs/specs/0001-pre-tool-guard.md`.
+It never allows anything, so it can only make the rules stricter. It needs `python3` (standard library only, about 30 ms of CPU per command, Python startup included); if `python3` is missing or the hook fails, Claude Code shows a hook error and the permission rules still apply. `ai-rules status claude` shows its link, registration and `python3`. To turn it off, remove its entry from `hooks.PreToolUse` in `~/.claude/settings.json` (an `ai-rules update` adds it back). Specification: `docs/specs/0001-pre-tool-guard.md`.
 
 ### Finishing a branch
 

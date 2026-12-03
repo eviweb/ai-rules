@@ -150,7 +150,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [ ] After 0.11.0, once usage feedback asks for it: single `permissions.toml` source, Codex execution policy (`~/.codex/rules/ai-rules.rules`), Codex flat file reduced to 32 KiB and the `project_doc_max_bytes` patch re-checked
 ### 0.12.0 — Close the gaps seen in use (decided 2026-12-03)
 - [x] `ai-rules finish` updates the title and body of the pull request that already exists (spec 0002, F4 step 3): after a failed check or a review fix, the new commit lands on a pull request still showing the first title and body
-- [ ] `docs/metrics/0.10.0.md` and `docs/metrics/0.11.0.md` (`scripts/measure-context.sh`): the 1.0.0 gate needs the metrics of every version
+- [x] `docs/metrics/0.10.0.md` and `docs/metrics/0.11.0.md` (`scripts/measure-context.sh`): the 1.0.0 gate needs the metrics of every version
 - [ ] Tidy `TODO.md` and `ROADMAP.md`: tick what is done (TDD scope clause for config and infra, to confirm), align the passages that still describe the session-start bootstrap as planned
 - [ ] Language split of `naming`, `error-handling`, `testing`, `logging` (R4 item), adding PHP and Rust; to size and specify first: the Codex flat file grows if each language stays inlined
 - After the four: stock-taking, then decide Codex 32 KiB (start with an experiment: does Codex cut the global file?), evals and permissions

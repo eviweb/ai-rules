@@ -118,7 +118,7 @@ def merge(state: dict[str, Any], number: str, opts: dict[str, str]) -> None:
 def handle(state: dict[str, Any], args: list[str]) -> str:
     opts = options(args)
     owner_repo = state["owner_repo"]
-    scoped = args[:2] in (["pr", "list"], ["pr", "create"], ["pr", "view"], ["pr", "merge"], ["run", "list"],
+    scoped = args[:2] in (["pr", "list"], ["pr", "create"], ["pr", "edit"], ["pr", "view"], ["pr", "merge"], ["run", "list"],
                           ["release", "view"], ["release", "create"])
     if state.get("require_repo_flag") and scoped and opts.get("repo") != owner_repo:
         raise Fail(1, "multiple remotes detected. please specify which repo to use by providing the -R, --repo argument")
@@ -147,6 +147,10 @@ def handle(state: dict[str, Any], args: list[str]) -> str:
                 "body": Path(opts["body-file"]).read_text(), "headRefOid": None, "mergeCommit": None,
             })
             return url
+        case ["pr", "edit"]:
+            pr = find_pr(state, args[2])
+            pr.update(title=opts["title"], body=Path(opts["body-file"]).read_text())
+            return f"https://github.com/{owner_repo}/pull/{pr['number']}"
         case ["pr", "view"]:
             find_pr(state, args[2])
             states = snapshot(state["checks"], args[2], state.get("default_checks", [["SUCCESS"]]))

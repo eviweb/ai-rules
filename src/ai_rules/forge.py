@@ -37,6 +37,8 @@ class PullRequest:
     url: str
     head_sha: str | None
     merge_sha: str | None
+    title: str = ""
+    body: str = ""
 
 
 def _completed(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -141,7 +143,7 @@ def find_pull_request(ctx: RepoContext, branch: str, head: str | None) -> PullRe
     locally and on the remote), the latest merged pull request of the branch.
     """
     listed = gh_json(
-        ["pr", "list", "--head", branch, "--state", "all", "--json", "number,state,url,headRefOid,mergeCommit",
+        ["pr", "list", "--head", branch, "--state", "all", "--json", "number,state,url,headRefOid,mergeCommit,title,body",
          *repo_flag(ctx)],
         ctx.top,
     )
@@ -152,6 +154,8 @@ def find_pull_request(ctx: RepoContext, branch: str, head: str | None) -> PullRe
             url=item["url"],
             head_sha=item["headRefOid"],
             merge_sha=(item.get("mergeCommit") or {}).get("oid"),
+            title=item["title"],
+            body=item["body"],
         )
         for item in listed
     ]

@@ -47,6 +47,7 @@ class FinishPlan:
     branch: str
     files: tuple[str, ...]
     title: str
+    body: str
     owner: str
 
 
@@ -75,6 +76,12 @@ class _State:
             return None
         return pr
 
+    def pull_request_current(self, pr: PullRequest) -> bool:
+        """The pull request shows the title and body of the files, up to line endings and trailing space."""
+        return _normalized(pr.title) == _normalized(self.plan.title) and _normalized(pr.body) == _normalized(
+            self.plan.body
+        )
+
     def merged(self) -> PullRequest | None:
         pr = self.pull_request()
         return pr if pr is not None and pr.state == "MERGED" else None
@@ -99,6 +106,10 @@ class _State:
 
 
 UNTRACKED = "??"
+
+
+def _normalized(text: str) -> str:
+    return text.replace("\r\n", "\n").strip()
 
 
 def _under(path: str, directory: str) -> bool:
@@ -136,9 +147,9 @@ def finish_preconditions(
     if branch == ctx.base:
         raise PreconditionFailed(f"{branch} is the base branch: check out the feature branch or pass --branch")
     title = read_private_message(ctx.top, COMMIT_MESSAGE).strip().splitlines()[0].strip()
-    read_private_message(ctx.top, PR_BODY)
+    body = read_private_message(ctx.top, PR_BODY)
     files = select_files(ctx, tuple(paths), modified_only=modified_only, excluded=excluded)
-    plan = FinishPlan(branch=branch, files=files, title=title, owner=ctx.owner_repo.split("/")[0])
+    plan = FinishPlan(branch=branch, files=files, title=title, body=body, owner=ctx.owner_repo.split("/")[0])
 
     state = _State(ctx, plan)
     if state.merged() is not None:
@@ -167,7 +178,17 @@ def finish_summary(ctx: RepoContext, plan: FinishPlan) -> list[str]:
         f"head: {state.local_head() or state.remote_head() or '(deleted)'}",
         *(["files:", *(f"  {path}" for path in plan.files)] if plan.files else ["files: (already committed)"]),
         f"title: {plan.title}",
+        _pull_request_summary(state),
     ]
+
+
+def _pull_request_summary(state: _State) -> str:
+    pr = state.pull_request()
+    if pr is None:
+        return "pull request: will be opened"
+    if pr.state == "OPEN" and not state.pull_request_current(pr):
+        return f"pull request: #{pr.number} will get the new title and body"
+    return f"pull request: #{pr.number} ({pr.state.lower()})"
 
 
 def finish_steps(
@@ -221,7 +242,15 @@ def finish_steps(
             raise StepFailed(f"push: {remote}/{branch} is at {state.remote_head()}, expected {state.local_head()}")
 
     # pull request
+    def pr_done() -> bool:
+        pr = state.pull_request()
+        return pr is not None and (pr.state != "OPEN" or state.pull_request_current(pr))
+
     def pr_commands() -> list[list[str]]:
+        pr = state.pull_request()
+        if pr is not None and pr.state == "OPEN":
+            return [["gh", "pr", "edit", str(pr.number), "--title", plan.title, "--body-file", PR_BODY,
+                     *repo_flag(ctx)]]
         return [["gh", "pr", "create", "--base", base, "--head", branch, "--title", plan.title,
                  "--body-file", PR_BODY, *repo_flag(ctx)]]
 
@@ -229,6 +258,8 @@ def finish_steps(
         pr = state.pull_request()
         if pr is None or pr.state != "OPEN" or pr.head_sha != state.local_head():
             raise StepFailed(f"pull request: no open pull request from {branch} at {state.local_head()}")
+        if not state.pull_request_current(pr):
+            raise StepFailed(f"pull request: #{pr.number} does not show the title and body of the files")
 
     # checks
     def checks_run() -> None:
@@ -286,7 +317,7 @@ def finish_steps(
         Step("commit", lambda: state.merged() is not None or state.committed(), commit_commands, commit_run,
              commit_check),
         Step("push", pushed, push_commands, commands_runner(ctx, push_commands), push_check),
-        Step("pull request", lambda: state.pull_request() is not None, pr_commands, commands_runner(ctx, pr_commands),
+        Step("pull request", pr_done, pr_commands, commands_runner(ctx, pr_commands),
              pr_check),
         Step("checks", lambda: state.merged() is not None,
              lambda: [["gh", "pr", "view", "<pull request>", "--json", "statusCheckRollup"]], checks_run,

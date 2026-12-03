@@ -6,7 +6,7 @@ paths:
 ---
 # Logging (application-level)
 
-Applies to non-CLI projects (libraries, services, daemons, APIs). For CLI-specific logging see `rules/cli.md`.
+Applies to non-CLI projects (libraries, services, daemons, APIs). For CLI-specific logging see `rules/cli.md`. The guidance of each language is in `rules/logging-<language>.md`.
 
 ## Log levels
 
@@ -51,22 +51,6 @@ When the project runs in a multi-instance or production environment, document th
 - **Containerised**: write to `stdout`/`stderr` and let the container runtime collect them
 - **Distributed**: ship logs to a centralised system (e.g. Loki, ELK, CloudWatch) — document the sink and the expected format
 
-## Per-language guidance
-
-### Python
-- Use the standard `logging` module — never `print()`
-- Configure via `logging.basicConfig()` or a `logging.config.dictConfig()` file
-- Library code: attach a `NullHandler` only — never configure handlers in library code
-  ```python
-  import logging
-  logging.getLogger(__name__).addHandler(logging.NullHandler())
-  ```
-- Application code: configure at entry point, propagate to all modules
-
-### Shell scripts
+## Shell scripts
 - See `rules/cli.md` for CLI-specific log format and file logging conventions
 - For non-interactive scripts (cron, daemons): redirect output to a log file and use `logger` for syslog integration
-
-### Node.js / TypeScript
-- Use a structured logger (e.g. `pino`, `winston`) — never `console.log()` in production code
-- Configure log level via `LOG_LEVEL` env var

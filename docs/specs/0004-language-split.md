@@ -1,6 +1,6 @@
 # 0004 — Per-language scoped rules, with PHP and Rust
 
-Status: draft 2026-12-03, to be approved. 0.12.0 cycle, TODO item 4 of "0.12.0 — Close the gaps seen in use". Not breaking: rule file names are added, none is removed; `ai-rules update` refreshes the generated files.
+Status: approved 2026-12-03; delivered in two pull requests, the split first (L1 to L4, G1, G2, T1 for the existing languages), PHP and Rust second (L5, L6 and their tests). 0.12.0 cycle, TODO item 4 of "0.12.0 — Close the gaps seen in use". Not breaking: rule file names are added, none is removed; `ai-rules update` refreshes the generated files.
 
 ## Problem and goal
 
@@ -50,7 +50,7 @@ Layout
   | `rust` | `**/*.rs` | `tests/**/*.rs`, `**/tests.rs` |
 
   Unit tests written inline in a Rust source (`#[cfg(test)]`) cannot be matched by a path: the Rust naming and error-handling rules load there, `testing-rust` does not.
-- **L3** A common file shall keep the sections that are not about one language and shall declare as `paths:` the union of the `paths:` of its language files, so that it loads whenever one of them does. `testing` keeps its current `paths:` (`tests/**` and the test-file patterns) and adds those of the PHP and Rust files. The `logging` shell paragraph (two lines pointing to `rules/cli.md`) joins the common file.
+- **L3** A common file shall keep the sections that are not about one language and shall declare as `paths:` the union of the `paths:` of its language files, so that it loads whenever one of them does. `testing` keeps its current `paths:` (`tests/**` and the test-file patterns) and adds those of the PHP and Rust files. The `logging` shell paragraph (two lines pointing to `rules/cli.md`) joins the common file. `logging` keeps `**/*.go` among its `paths:`, which it matched before although it has no Go section.
 - **L4** The sections of shell, Python, JavaScript/TypeScript and Go shall move without losing or rewording an instruction: only the heading level and the per-language title change. Checked during the work by comparing the lines of the four old files with the lines of the new set (a throwaway script, not committed); every line of the old files appears in the new ones, except headings.
 
 New content

@@ -148,19 +148,25 @@ Run `git branch -d <branch>`; it works because merge commits keep the SHAs reach
 
 *Applies when working on: `**/*.sh`, `**/*.py`, `**/*.{js,ts,tsx}`, `**/*.go`.*
 
-## Shell scripts
-- `UPPER_CASE` — constants, global variables, environment variables
-- `lower_case` — local variables inside functions
-- `_leading_underscore` — internal/private functions not meant to be called directly
-- `lower_case` — public functions (descriptive verb-noun, e.g. `parse_arguments`, `check_dependencies`)
-- Avoid abbreviations unless universally understood (e.g. `dir`, `tmp`, `cmd`)
+The conventions of each language are in `rules/naming-<language>.md`.
 
 ## Files and directories
 - `kebab-case` for script filenames (e.g. `install-forgejo.sh`)
 - `UPPER_CASE` for top-level doc files (e.g. `README.md`, `CHANGELOG.md`)
 - `lower_case` or `kebab-case` for directories
+# Naming: Shell scripts
 
-## Python
+*Applies when working on: `**/*.sh`.*
+
+- `UPPER_CASE` — constants, global variables, environment variables
+- `lower_case` — local variables inside functions
+- `_leading_underscore` — internal/private functions not meant to be called directly
+- `lower_case` — public functions (descriptive verb-noun, e.g. `parse_arguments`, `check_dependencies`)
+- Avoid abbreviations unless universally understood (e.g. `dir`, `tmp`, `cmd`)
+# Naming: Python
+
+*Applies when working on: `**/*.py`.*
+
 - `snake_case` — variables, functions, methods, module names
 - `PascalCase` — classes, exceptions
 - `UPPER_CASE` — module-level constants
@@ -169,8 +175,10 @@ Run `git branch -d <branch>`; it works because merge commits keep the SHAs reach
 - Module filenames: `snake_case.py` (e.g. `config_loader.py`)
 - Package directories: `snake_case` with `__init__.py`
 - Avoid single-letter names except for loop counters (`i`, `j`) and well-established conventions (`x`, `y` for coordinates)
+# Naming: JavaScript / TypeScript
 
-## JavaScript / TypeScript
+*Applies when working on: `**/*.{js,ts,tsx}`.*
+
 - `camelCase` — variables, functions, method names
 - `PascalCase` — classes, React components, type aliases, interfaces
 - `UPPER_CASE` — module-level constants and enum values
@@ -178,8 +186,10 @@ Run `git branch -d <branch>`; it works because merge commits keep the SHAs reach
 - Filenames: `kebab-case.ts` for modules and utilities (e.g. `auth-service.ts`), `PascalCase.tsx` for React components (e.g. `UserCard.tsx`)
 - Boolean variables: prefix with `is`, `has`, `can`, `should` (e.g. `isLoading`, `hasError`)
 - Event handlers: prefix with `on` or `handle` (e.g. `onSubmit`, `handleClick`)
+# Naming: Go
 
-## Go
+*Applies when working on: `**/*.go`.*
+
 - `camelCase` — unexported (private) identifiers: variables, functions, methods, fields
 - `PascalCase` — exported (public) identifiers: functions, types, methods, constants
 - `UPPER_CASE` — avoid; Go idiom is `PascalCase` even for constants (e.g. `MaxRetries`)
@@ -192,6 +202,8 @@ Run `git branch -d <branch>`; it works because merge commits keep the SHAs reach
 # Error Handling
 
 *Applies when working on: `**/*.sh`, `**/*.py`, `**/*.{js,ts,tsx}`, `**/*.go`.*
+
+The conventions of each language are in `rules/error-handling-<language>.md`.
 
 ## General principles
 
@@ -239,8 +251,9 @@ Rules:
 - Name the exact resource or value that caused the failure
 - Include a remediation hint when the fix is known and unambiguous
 - Never expose internal stack traces to end users — log them at DEBUG level
+# Error Handling: Shell
 
-## Shell
+*Applies when working on: `**/*.sh`.*
 
 - `set -euo pipefail` catches most silent failures — always enable at the top of every script
 - Wrap critical commands with explicit error messages:
@@ -252,8 +265,9 @@ Rules:
   command -v jq >/dev/null 2>&1 || { echo "Error: jq is required (apt install jq)" >&2; exit 1; }
   ```
 - Use `trap` to clean up on unexpected exit (see `rules/shell.md`)
+# Error Handling: Python
 
-## Python
+*Applies when working on: `**/*.py`.*
 
 - Use specific exception types — never `except Exception` or bare `except:` for flow control
 - Catch exceptions at the boundary where you can add context, not deep inside library code:
@@ -270,26 +284,9 @@ Rules:
   ```
 - Use `logging.exception()` to log the full traceback at ERROR level before exiting
 - CLI entry points: catch top-level exceptions and exit with a clean message + non-zero code; never let a raw traceback reach the user
+# Error Handling: JavaScript / TypeScript
 
-## Go
-
-- Return errors explicitly — never panic for expected failure conditions
-- Wrap errors with context at each layer using `fmt.Errorf("doing X: %w", err)`:
-  ```go
-  if err := db.Connect(dsn); err != nil {
-      return fmt.Errorf("connecting to database: %w", err)
-  }
-  ```
-- Use `errors.Is` / `errors.As` for sentinel checks — never compare error strings
-- Panic only for truly unrecoverable programmer errors (invariant violations), not for runtime conditions
-- At the top level (main), log the error and exit with a non-zero code:
-  ```go
-  if err := run(); err != nil {
-      log.Fatalf("Error: %v", err)
-  }
-  ```
-
-## JavaScript / TypeScript
+*Applies when working on: `**/*.{js,ts,tsx}`.*
 
 - Use typed errors — extend `Error` with a custom class for domain-specific failures:
   ```typescript
@@ -312,11 +309,30 @@ Rules:
   ```
 - Never use `console.error` in library code — throw and let the caller decide
 - Express API endpoints: always use an error-handling middleware as the last middleware; never send raw error objects to the client
+# Error Handling: Go
+
+*Applies when working on: `**/*.go`.*
+
+- Return errors explicitly — never panic for expected failure conditions
+- Wrap errors with context at each layer using `fmt.Errorf("doing X: %w", err)`:
+  ```go
+  if err := db.Connect(dsn); err != nil {
+      return fmt.Errorf("connecting to database: %w", err)
+  }
+  ```
+- Use `errors.Is` / `errors.As` for sentinel checks — never compare error strings
+- Panic only for truly unrecoverable programmer errors (invariant violations), not for runtime conditions
+- At the top level (main), log the error and exit with a non-zero code:
+  ```go
+  if err := run(); err != nil {
+      log.Fatalf("Error: %v", err)
+  }
+  ```
 # Logging (application-level)
 
 *Applies when working on: `**/*.py`, `**/*.{js,ts,tsx}`, `**/*.go`.*
 
-Applies to non-CLI projects (libraries, services, daemons, APIs). For CLI-specific logging see `rules/cli.md`.
+Applies to non-CLI projects (libraries, services, daemons, APIs). For CLI-specific logging see `rules/cli.md`. The guidance of each language is in `rules/logging-<language>.md`.
 
 ## Log levels
 
@@ -361,9 +377,13 @@ When the project runs in a multi-instance or production environment, document th
 - **Containerised**: write to `stdout`/`stderr` and let the container runtime collect them
 - **Distributed**: ship logs to a centralised system (e.g. Loki, ELK, CloudWatch) — document the sink and the expected format
 
-## Per-language guidance
+## Shell scripts
+- See `rules/cli.md` for CLI-specific log format and file logging conventions
+- For non-interactive scripts (cron, daemons): redirect output to a log file and use `logger` for syslog integration
+# Logging: Python
 
-### Python
+*Applies when working on: `**/*.py`.*
+
 - Use the standard `logging` module — never `print()`
 - Configure via `logging.basicConfig()` or a `logging.config.dictConfig()` file
 - Library code: attach a `NullHandler` only — never configure handlers in library code
@@ -372,12 +392,10 @@ When the project runs in a multi-instance or production environment, document th
   logging.getLogger(__name__).addHandler(logging.NullHandler())
   ```
 - Application code: configure at entry point, propagate to all modules
+# Logging: Node.js / TypeScript
 
-### Shell scripts
-- See `rules/cli.md` for CLI-specific log format and file logging conventions
-- For non-interactive scripts (cron, daemons): redirect output to a log file and use `logger` for syslog integration
+*Applies when working on: `**/*.{js,ts,tsx}`.*
 
-### Node.js / TypeScript
 - Use a structured logger (e.g. `pino`, `winston`) — never `console.log()` in production code
 - Configure log level via `LOG_LEVEL` env var
 # Shell Scripts
@@ -627,7 +645,7 @@ Use cursor-based pagination for large or frequently updated collections; use off
 
 *Applies when working on: `tests/**`, `**/test_*.py`, `**/*.test.{js,ts}`, `**/*_test.go`, `**/*.bats`.*
 
-Complements `rules/tdd.md` (which mandates TDD and the Red-Green-Refactor cycle). This file covers test structure, naming, coverage, and per-language conventions.
+Complements `rules/tdd.md` (which mandates TDD and the Red-Green-Refactor cycle). This file covers test structure, naming and coverage; the conventions of each language are in `rules/testing-<language>.md`.
 
 ## Test pyramid
 
@@ -715,16 +733,10 @@ addopts = "--cov=src --cov-fail-under=80"
 - Prefer in-memory or temporary filesystem fixtures over real external systems in unit tests
 - Name fixtures after the object they represent, not their role: `repo_root`, `agent`, not `setup`, `ctx`
 - Never share mutable state between tests — each test must be fully independent
+# Testing: Shell (bats-core)
 
-## Per-language conventions
+*Applies when working on: `**/*.bats`.*
 
-### Python (pytest)
-- One test file per module: `src/ai_rules/installer.py` → `tests/test_installer.py`
-- Use `pytest.fixture` for setup; use `tmp_path` for temporary filesystem operations
-- Parametrize repetitive cases with `@pytest.mark.parametrize`
-- Mark slow or integration tests with `@pytest.mark.slow` and skip in fast runs
-
-### Shell (bats-core)
 - One `.bats` file per script under test
 - Use `setup()` and `teardown()` for test isolation
 - Use `bats-support` and `bats-assert` for readable assertions:
@@ -737,14 +749,26 @@ addopts = "--cov=src --cov-fail-under=80"
     assert_success
   }
   ```
+# Testing: Python (pytest)
 
-### JavaScript / TypeScript (Jest / Vitest)
+*Applies when working on: `**/test_*.py`, `tests/**/*.py`.*
+
+- One test file per module: `src/ai_rules/installer.py` → `tests/test_installer.py`
+- Use `pytest.fixture` for setup; use `tmp_path` for temporary filesystem operations
+- Parametrize repetitive cases with `@pytest.mark.parametrize`
+- Mark slow or integration tests with `@pytest.mark.slow` and skip in fast runs
+# Testing: JavaScript / TypeScript (Jest / Vitest)
+
+*Applies when working on: `**/*.test.{js,ts}`.*
+
 - One test file per module: `src/auth.ts` → `src/auth.test.ts` or `tests/auth.test.ts`
 - Use `describe` blocks to group related tests; `it` / `test` for individual cases
 - Use `beforeEach` / `afterEach` for setup/teardown — never `beforeAll` for mutable state
 - Mock external modules at the module boundary, not deep inside implementation code
+# Testing: Go
 
-### Go
+*Applies when working on: `**/*_test.go`.*
+
 - Test files alongside source: `config.go` → `config_test.go`
 - Use table-driven tests for multiple input/output combinations:
   ```go

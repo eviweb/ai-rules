@@ -9,12 +9,26 @@
 
 ## Topic rules (apply when working on the matching files)
 @rules/naming.md
+@rules/naming-shell.md
+@rules/naming-python.md
+@rules/naming-js-ts.md
+@rules/naming-go.md
 @rules/error-handling.md
+@rules/error-handling-shell.md
+@rules/error-handling-python.md
+@rules/error-handling-js-ts.md
+@rules/error-handling-go.md
 @rules/logging.md
+@rules/logging-python.md
+@rules/logging-js-ts.md
 @rules/shell.md
 @rules/cli.md
 @rules/api.md
 @rules/testing.md
+@rules/testing-shell.md
+@rules/testing-python.md
+@rules/testing-js-ts.md
+@rules/testing-go.md
 @rules/tdd.md
 @rules/dependencies.md
 @rules/compatibility.md

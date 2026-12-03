@@ -241,9 +241,13 @@ Explicitly **not** adopted (or deferred):
 
 - [x] **Part A** `hooks/pre-tool-guard.py` (`PreToolUse` on `Bash`), spec `docs/specs/0001-pre-tool-guard.md`. Claude Code already applies deny rules to every subcommand (`&&`, `;`, pipes, subshells) and strips `xargs` or `timeout`, so the guard only covers the forms the rules miss: `bash -c`/`sh -c`/`eval`, a program given by path, git global options, `+refspec`, deletion without `rm`, inline code with deletion primitives; `git commit` by the agent only as `git commit -s -F .private/COMMIT_MESSAGE`. Python standard library rather than bash (quote handling), tested with pytest rather than bats; latency p95 20 ms against a 50 ms budget, measured by a test
 - [x] Deploy hooks through the Phase 1 settings merge: the owned key is `hooks.PreToolUse` (a list merged entry by entry); owning `hooks` would have replaced the user's hooks
-- [ ] **Part B** (not in 0.10.0: a 0.10.x release or folded into 0.11.0, decided on the usage data) `hooks/session-start`: inject `using-ai-rules` as additional context, matcher `startup|clear|compact`, emitting only the JSON field the current agent consumes. Sized from observed skill misses (transcripts record each skill invocation); `CLAUDE.md`, re-read after compaction, may make it unnecessary for Claude Code
+- [x] **Part B** (decided 2026-12-03: **not built**, reopen if the end-of-work misses persist) `hooks/session-start` would have injected `using-ai-rules` as additional context, matcher `startup|clear|compact`, emitting only the JSON field the current agent consumes. The usage data of the 0.9.0 skills, read from the Claude Code and Codex transcripts (10 sessions, 2026-11-26 to 2026-12-03, `.private/tools/skill_usage.py`), do not support it:
+  - skills for the start of a task are invoked without a bootstrap, by both agents (test-driven-development 12, writing-documents 6, executing-plans 6, systematic-debugging 6, brainstorming 5, writing-plans 5); 12 of the 16 skills were invoked, against 5 on 2026-11-30;
+  - the misses are at the end of the work (verification, review, finishing, receiving a review, pull requests): the moment of action is far from a session-start message, and the signal that counts them (a commit message written before the skill is invoked) over-counts, since the checks are often run without invoking the skill;
+  - the cost is real: one more hook, a different output format per agent, tokens added at every `startup|clear|compact`.
+  A narrower lever, if the misses persist: have the guard add a reminder of the commit checklist when `.private/COMMIT_MESSAGE` is written (needs a spec; tracked in `.private/issues.md`)
 
-**Acceptance:** after `/compact`, the bootstrap is present again (part B); the documented bypass variants of `rm -rf` are blocked (part A, tested); no false positive on the 3 reference tasks.
+**Acceptance:** the documented bypass variants of `rm -rf` are blocked (part A, tested); no false positive on the 3 reference tasks.
 
 ---
 
@@ -316,9 +320,9 @@ Scope of 0.11.0 decided on 2026-12-01 (spec `docs/specs/0003-antigravity-agent.m
 | 0.7.0 | Phase 2 — skills infrastructure, transition skills | No |
 | 0.8.0 | Phase 3 — core + scoped rules, size budgets | Yes (layout change) |
 | 0.9.0 | Phase 4 — process skills | No |
-| 0.10.0 | Phase 5 part A — pre-tool guard (part B pending usage data) | No |
+| 0.10.0 | Phase 5 part A — pre-tool guard (part B decided on usage data: not built) | No |
 | 0.11.0 | Phase 6 part — Antigravity agent, capabilities document, extended `verify` (spec 0003); `ai-rules finish` and `release` (spec 0002, outside the phases) | Yes (gemini agent replaced by antigravity; migration by `ai-rules update`) |
-| 0.12.0 | To be decided on usage data: Phase 5 part B (session-start bootstrap), Phase 6 rest (permissions source, Codex execution policy and flat-file size) | — |
+| 0.12.0 | To be decided on usage data: Phase 6 rest (permissions source, Codex execution policy and flat-file size); the phase 5 part B bootstrap is not retained | — |
 | 1.0.0 | Phase 7 gate passed, docs complete | — |
 
 Each phase follows the strict profile: one PR per phase item, merge commit, CI green, release commit bumps `VERSION` only.
@@ -369,7 +373,7 @@ Each phase follows the strict profile: one PR per phase item, merge commit, CI g
 
 | Mechanism | Decision | Rationale |
 |-----------|----------|-----------|
-| SessionStart bootstrap re-injected after compaction | Adopt | Guarantees activation at minimal cost |
+| SessionStart bootstrap re-injected after compaction | Adopt, then not built (2026-12-03, see phase 5 part B) | Guarantees activation at minimal cost |
 | On-demand skills with trigger-first descriptions | Adopt | Core of the context reduction |
 | Fork-free, PATH-independent hook scripts | Adopt | Robustness on Termux and minimal shells |
 | Task briefs and review packages written to files | Adopt | Avoids pasting large content through controller context |

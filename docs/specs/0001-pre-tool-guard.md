@@ -98,7 +98,7 @@ Each scenario becomes a test; the test corpus holds every example of this spec a
 
 ## Quality requirements
 
-- **Performance**: ≤ 50 ms per invocation at the 95th percentile on the test corpus, measured by a test (Python startup measured at 22 ms on the development machine).
+- **Performance**: the CPU time of an invocation, at the 95th percentile on the test corpus, stays within 4.5 times the median CPU time of a bare interpreter start (`python3 -I -S -c pass`) measured in the same loop, checked by a test. About 30 ms of CPU on the development machine, Python startup included (10 ms for the bare start, 12 ms for `import json`). The budget is relative because wall-clock time grows up to threefold under load (p95 132 ms with eight busy processes) while the ratio stays between 2.5 and 3.6 on Python 3.11, 3.12 and 3.13, also under load. A test checks that a hook burning CPU (a loop of a million iterations, ratio 11 to 17) exceeds the budget; a smaller drift is not reliably detected: six more imports gave 4.0 on a CI runner and 4.6 to 7.4 on the development machine.
 - **Security**: fail-safe on unreadable input (ask), fail-visible on a crash (hook error shown, rules still apply); the guard never returns `allow`, so it can only make the existing rules stricter.
 - **Testability**: a pure function `decide(command, repo_root) -> Decision` holds the logic; the hook script only reads stdin and prints the result.
 - **Dependencies**: Python standard library only (`json`, `shlex`, `os`); runs with `python3 -I -S`.

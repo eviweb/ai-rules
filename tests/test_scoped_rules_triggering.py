@@ -20,6 +20,8 @@ RULES_DIR = REPO_ROOT / "rules"
 # Budget in bytes of the rules loaded by reading one file of that kind.
 SHELL_SCRIPT_BUDGET = 12 * 1024
 CHANGELOG_BUDGET = 7 * 1024
+# naming, error-handling and logging loaded by reading one non-test .py file (spec 0004, T1)
+PYTHON_FILE_BUDGET = 8 * 1024
 
 
 def _expand_braces(pattern: str) -> list[str]:
@@ -63,19 +65,67 @@ def rules_loaded_by(path: str) -> dict[str, int]:
     return loaded
 
 
+def _topic_rules(*languages: str) -> set[str]:
+    """The four split topics, each with its common file and the files of *languages* (spec 0004, L1)."""
+    topics = ("naming", "error-handling", "logging")
+    return {name for topic in topics for name in (topic, *(f"{topic}-{language}" for language in languages))}
+
+
 @pytest.mark.parametrize(
     ("path", "expected"),
     [
-        ("scripts/measure-context.sh", {"shell", "cli", "naming", "error-handling"}),
+        (
+            "scripts/measure-context.sh",
+            {"shell", "cli", "naming", "naming-shell", "error-handling", "error-handling-shell"},
+        ),
         (".github/workflows/ci.yml", {"ci", "compatibility"}),
         ("CHANGELOG.md", {"docs", "changelog", "versioning"}),
         ("VERSION", {"docs", "changelog", "versioning"}),
-        ("src/ai_rules/cli.py", {"cli", "naming", "error-handling", "logging"}),
+        ("src/ai_rules/cli.py", {"cli"} | _topic_rules("python")),
+        ("src/app.ts", _topic_rules("js-ts")),
+        ("cmd/main.go", {"naming", "naming-go", "error-handling", "error-handling-go", "logging"}),
         ("pyproject.toml", {"dependencies", "compatibility"}),
     ],
 )
 def test_file_loads_exactly_the_expected_rules(path: str, expected: set[str]) -> None:
     assert set(rules_loaded_by(path)) == expected
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("tests/test_app.py", {"tdd", "testing", "testing-python"} | _topic_rules("python")),
+        ("tests/app.test.ts", {"tdd", "testing", "testing-js-ts"} | _topic_rules("js-ts")),
+        ("pkg/app_test.go", {"tdd", "testing", "testing-go", "naming", "naming-go", "error-handling",
+                             "error-handling-go", "logging"}),
+        ("tests/run.bats", {"tdd", "testing", "testing-shell"}),
+    ],
+)
+def test_test_file_loads_the_testing_rules_of_its_language(path: str, expected: set[str]) -> None:
+    assert set(rules_loaded_by(path)) == expected
+
+
+def test_a_python_file_never_loads_the_rules_of_another_language() -> None:
+    loaded = rules_loaded_by("src/ai_rules/cli.py")
+    other = ("shell", "js-ts", "go", "php", "rust")
+
+    assert [name for name in loaded if name.rsplit("-", 1)[-1] in other] == []
+
+
+def test_reading_a_python_file_stays_within_the_rule_budget_of_the_split_topics() -> None:
+    loaded = rules_loaded_by("src/ai_rules/cli.py")
+
+    assert sum(size for name, size in loaded.items() if name.split("-")[0] in ("naming", "error", "logging")) <= (
+        PYTHON_FILE_BUDGET
+    )
+
+
+def test_every_rule_is_imported_by_the_codex_template() -> None:
+    template = (REPO_ROOT / "agents" / "codex" / "AGENTS.src.md").read_text()
+    imported = {line.removeprefix("@rules/").removesuffix(".md") for line in template.splitlines()
+                if line.startswith("@rules/")}
+
+    assert sorted({rule.stem for rule in RULES_DIR.glob("*.md")} - imported) == []
 
 
 def test_reading_a_shell_script_stays_within_its_rule_budget() -> None:

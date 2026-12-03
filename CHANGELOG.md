@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `naming`, `error-handling`, `testing` and `logging` are split by language (spec `docs/specs/0004-language-split.md`): each keeps a common file (`rules/naming.md`, …) and gains one file per language (`naming-shell`, `-python`, `-js-ts`, `-go`; the same for `error-handling` and `testing`; `logging-python` and `logging-js-ts`), each with its own `paths:`. Reading a Python file loads 6.2 KB of these rules instead of 10.1 KB, no longer the shell, Go and JavaScript sections. No instruction was changed or reworded. `rules/` goes from 14 to 28 files; the Codex flat file grows by 1 KB (titles and notes of the new files); run `ai-rules update` to refresh the generated Antigravity and Codex files
 - `ai-rules finish` updates the title and body of a pull request that is already open: after a fix commit on the same branch, the pull request used to keep the first title and body. The pull request step is now done when the pull request is merged, or open with the title (first line of `.private/COMMIT_MESSAGE`) and body (`.private/PR_BODY.md`) of the files; otherwise it runs `gh pr edit`. The files always win, so a title or body edited by hand on GitHub is overwritten; the summary and `--dry-run` say `will get the new title and body`. Spec 0002, F3 and F4 step 3
 
 ### Fixed

@@ -8,7 +8,7 @@ paths:
 ---
 # Testing
 
-Complements `rules/tdd.md` (which mandates TDD and the Red-Green-Refactor cycle). This file covers test structure, naming, coverage, and per-language conventions.
+Complements `rules/tdd.md` (which mandates TDD and the Red-Green-Refactor cycle). This file covers test structure, naming and coverage; the conventions of each language are in `rules/testing-<language>.md`.
 
 ## Test pyramid
 
@@ -96,55 +96,3 @@ addopts = "--cov=src --cov-fail-under=80"
 - Prefer in-memory or temporary filesystem fixtures over real external systems in unit tests
 - Name fixtures after the object they represent, not their role: `repo_root`, `agent`, not `setup`, `ctx`
 - Never share mutable state between tests — each test must be fully independent
-
-## Per-language conventions
-
-### Python (pytest)
-- One test file per module: `src/ai_rules/installer.py` → `tests/test_installer.py`
-- Use `pytest.fixture` for setup; use `tmp_path` for temporary filesystem operations
-- Parametrize repetitive cases with `@pytest.mark.parametrize`
-- Mark slow or integration tests with `@pytest.mark.slow` and skip in fast runs
-
-### Shell (bats-core)
-- One `.bats` file per script under test
-- Use `setup()` and `teardown()` for test isolation
-- Use `bats-support` and `bats-assert` for readable assertions:
-  ```bash
-  load 'bats-support/load'
-  load 'bats-assert/load'
-
-  @test "script exits 0 on success" {
-    run ./my-script.sh
-    assert_success
-  }
-  ```
-
-### JavaScript / TypeScript (Jest / Vitest)
-- One test file per module: `src/auth.ts` → `src/auth.test.ts` or `tests/auth.test.ts`
-- Use `describe` blocks to group related tests; `it` / `test` for individual cases
-- Use `beforeEach` / `afterEach` for setup/teardown — never `beforeAll` for mutable state
-- Mock external modules at the module boundary, not deep inside implementation code
-
-### Go
-- Test files alongside source: `config.go` → `config_test.go`
-- Use table-driven tests for multiple input/output combinations:
-  ```go
-  tests := []struct {
-      name  string
-      input string
-      want  string
-  }{
-      {"empty input", "", ""},
-      {"valid value", "foo", "foo"},
-  }
-  for _, tt := range tests {
-      t.Run(tt.name, func(t *testing.T) {
-          got := process(tt.input)
-          if got != tt.want {
-              t.Errorf("got %q, want %q", got, tt.want)
-          }
-      })
-  }
-  ```
-- Use `t.Helper()` in helper functions to get accurate failure line numbers
-- Prefer `testify/assert` over raw `t.Error` for readability

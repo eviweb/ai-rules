@@ -147,14 +147,14 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] `docs/agents-capabilities.md`, each fact with the agent version and its source
 - [x] Provenance header in generated files (no version: decided in spec 0003), `verify` extended to Antigravity limits and skills
 - [ ] Manual check in `agy` once credits are back (about 2026-12-08): the five `always_on` rules in context from the first turn, the `shell` rule applied on a `.sh` file and not on a `.py` file; record the result in `docs/agents-capabilities.md`
-- [ ] After 0.11.0, once usage feedback asks for it: single `permissions.toml` source, Codex execution policy (`~/.codex/rules/ai-rules.rules`), Codex flat file reduced to 32 KiB and the `project_doc_max_bytes` patch re-checked
+- [ ] After 0.11.0, once usage feedback asks for it: single `permissions.toml` source, Codex execution policy (`~/.codex/rules/ai-rules.rules`), Codex flat file reduced for its token cost (the 32 KiB limit does not apply to the global file, experiment of 2026-12-03) and the `project_doc_max_bytes` patch kept or dropped
 ### 0.12.0 — Close the gaps seen in use (decided 2026-12-03)
 - [x] `ai-rules finish` updates the title and body of the pull request that already exists (spec 0002, F4 step 3): after a failed check or a review fix, the new commit lands on a pull request still showing the first title and body
 - [x] `docs/metrics/0.10.0.md` and `docs/metrics/0.11.0.md` (`scripts/measure-context.sh`): the 1.0.0 gate needs the metrics of every version
 - [x] Tidy `TODO.md` and `ROADMAP.md`: tick what is done (TDD scope clause for config and infra, to confirm), align the passages that still describe the session-start bootstrap as planned
 - [x] Language split of `naming`, `error-handling`, `testing`, `logging` (R4 item), adding PHP and Rust: spec `docs/specs/0004-language-split.md` (approach: one rule file per language; the Codex flat file grows to about 58 KB, dealt with by the Codex 32 KiB item)
 - [ ] After the split: measure with `/context` the rules loaded by reading one `.py` file and one `test_*.py` file in a fresh session, record it in `docs/metrics/0.12.0.md` (spec 0004, T3); if the cost per rule file outweighs the bytes saved, reconsider the split
-- After the four: stock-taking, then decide Codex 32 KiB (start with an experiment: does Codex cut the global file?), evals and permissions
+- After the four: stock-taking (2026-12-03), then the Codex experiment (done 2026-12-03: Codex 0.173.0 does not cut the global file; what remains is its token cost), evals and permissions
 ### R7 — Evals and measurement (gate for 1.0.0)
 - [ ] `writing-rules-and-skills` with an optimizing-prompts procedure taken from `ai-custom/prompts/ai-engineering-expert.md` (keep the language, never invent requirements, flag ambiguity); archive `ai-custom` afterwards
 - [ ] `evals/` with 3 reference tasks, metrics per version in `docs/metrics/`, regression thresholds

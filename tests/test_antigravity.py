@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from ai_rules.agent import Agent, Link, RuleFiles, SettingsMerge, SkillDir, load_agents
-from ai_rules.installer import install_agent, remove_agent, status_scoped_rules_hook
+from ai_rules.installer import install_agent, remove_agent, status_agent, status_scoped_rules_hook
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -27,7 +27,12 @@ def test_repository_declares_antigravity_and_not_gemini() -> None:
         Link(source="hooks/antigravity-scoped-rules.py", target="config/hooks/ai-rules-scoped-rules.py")
     ]
     assert antigravity.settings_merges == [
-        SettingsMerge(file="config/hooks.json", source="agents/antigravity/hooks.json", owned=["ai-rules-scoped-rules"])
+        SettingsMerge(
+            file="config/hooks.json",
+            source="agents/antigravity/hooks.json",
+            owned=["ai-rules-scoped-rules"],
+            user_keys=["enabled"],
+        )
     ]
     assert antigravity.former_keys == ["gemini"]
     assert antigravity.rule_files == RuleFiles(
@@ -99,6 +104,50 @@ def test_remove_deletes_the_hooks_file_ai_rules_created(antigravity: Agent) -> N
     remove_agent(REPO_ROOT, antigravity)
 
     assert not hooks_file(antigravity).exists()
+
+
+def set_hook_enabled(agent: Agent, enabled: bool) -> None:
+    hooks = json.loads(hooks_file(agent).read_text())
+    hooks[HOOK_NAME]["enabled"] = enabled
+    hooks_file(agent).write_text(json.dumps(hooks))
+
+
+def test_update_keeps_the_hook_the_user_disabled(antigravity: Agent) -> None:
+    install_agent(REPO_ROOT, antigravity)
+    set_hook_enabled(antigravity, False)
+
+    install_agent(REPO_ROOT, antigravity)
+
+    assert json.loads(hooks_file(antigravity).read_text())[HOOK_NAME]["enabled"] is False
+
+
+@pytest.mark.parametrize("updated_in_between", [False, True])
+def test_remove_takes_out_a_disabled_hook(antigravity: Agent, updated_in_between: bool) -> None:
+    write_hooks(antigravity, json.dumps({"my-lint": MY_LINT}))
+    install_agent(REPO_ROOT, antigravity)
+    set_hook_enabled(antigravity, False)
+    if updated_in_between:
+        install_agent(REPO_ROOT, antigravity)
+
+    remove_agent(REPO_ROOT, antigravity)
+
+    assert json.loads(hooks_file(antigravity).read_text()) == {"my-lint": MY_LINT}
+
+
+def test_files_status_of_a_disabled_hook_asks_for_no_patch(antigravity: Agent) -> None:
+    install_agent(REPO_ROOT, antigravity)
+    set_hook_enabled(antigravity, False)
+
+    assert ("config/hooks.json", "ok") in status_agent(REPO_ROOT, antigravity)
+
+
+def test_hook_status_of_a_disabled_hook_says_so(antigravity: Agent) -> None:
+    install_agent(REPO_ROOT, antigravity)
+    set_hook_enabled(antigravity, False)
+
+    status = dict(status_scoped_rules_hook(REPO_ROOT, antigravity))
+
+    assert status["registration"] == 'disabled ("enabled": false in hooks.json)'
 
 
 def test_install_leaves_an_unreadable_hooks_file_and_still_links_the_core_rules(

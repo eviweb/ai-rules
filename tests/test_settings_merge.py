@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -533,4 +534,26 @@ def test_unmerge_with_a_state_of_an_earlier_version_deletes_an_empty_file(
 
     unmerge(repo_root, agent)
 
+    assert not (install_dir / "settings.json").exists()
+
+
+# --- keys the user keeps inside an owned object ---
+
+
+def user_keys_agent(install_dir: Path) -> Agent:
+    agent = hook_merge_agent(install_dir)
+    return replace(agent, settings_merges=[replace(agent.settings_merges[0], user_keys=["enabled"])])
+
+
+def test_merge_of_a_changed_entry_keeps_the_user_key(repo_root: Path, install_dir: Path) -> None:
+    agent = user_keys_agent(install_dir)
+    write_json(repo_root / "settings.json", {"my-hook": {"timeout": 5}})
+    merge(repo_root, agent)
+    write_json(install_dir / "settings.json", {"my-hook": {"timeout": 5, "enabled": False}})
+    write_json(repo_root / "settings.json", {"my-hook": {"timeout": 9}})
+
+    merge(repo_root, agent)
+
+    assert read_json(install_dir / "settings.json") == {"my-hook": {"timeout": 9, "enabled": False}}
+    unmerge(repo_root, agent)
     assert not (install_dir / "settings.json").exists()

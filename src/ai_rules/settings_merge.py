@@ -219,23 +219,40 @@ def _merge_list(
     return added, len(new), len(stale)
 
 
+def _without_user_keys(current: Any, user_keys: list[str]) -> Any:
+    """The part of *current* ai-rules compares with what it writes."""
+    if not isinstance(current, dict):
+        return current
+    return {key: value for key, value in current.items() if key not in user_keys}
+
+
+def _keeping_user_keys(value: Any, current: Any, user_keys: list[str]) -> Any:
+    """*value* to write over *current*, with the keys the user set there."""
+    if not (isinstance(value, dict) and isinstance(current, dict)):
+        return value
+    return value | {key: current[key] for key in user_keys if key in current}
+
+
 def _apply_scalar(
-    content: dict[str, Any], path: str, value: Any, record: dict[str, Any] | None
+    content: dict[str, Any], path: str, value: Any, record: dict[str, Any] | None, user_keys: list[str]
 ) -> tuple[dict[str, Any] | None, bool]:
     current = _get(content, path)
-    if current == value:
+    owned = _without_user_keys(current, user_keys)
+    if owned == value:
         return record, False
     new_record: dict[str, Any] = {"set": value}
     if record is not None and "previous" in record:
         new_record["previous"] = record["previous"]
-    elif current is not _MISSING and (record is None or current != record["set"]):
+    elif current is not _MISSING and (record is None or owned != record["set"]):
         new_record["previous"] = current  # the user's value, not one ai-rules had set
-    _set(content, path, value)
+    _set(content, path, _keeping_user_keys(value, current, user_keys))
     return new_record, True
 
 
-def _retire_scalar(content: dict[str, Any], path: str, record: dict[str, Any]) -> bool:
-    if _get(content, path) != record.get("set"):
+def _retire_scalar(
+    content: dict[str, Any], path: str, record: dict[str, Any], user_keys: list[str]
+) -> bool:
+    if _without_user_keys(_get(content, path), user_keys) != record.get("set"):
         return False
     if "previous" in record:
         _set(content, path, record["previous"])
@@ -300,7 +317,9 @@ def merge_settings(
             if added:
                 new_state["added"][path] = added
         else:
-            record, changed = _apply_scalar(content, path, value, state["scalars"].get(path))
+            record, changed = _apply_scalar(
+                content, path, value, state["scalars"].get(path), merge.user_keys
+            )
             n_new += changed
             if record is not None:
                 new_state["scalars"][path] = record
@@ -314,7 +333,7 @@ def merge_settings(
                 n_stale += len(current) - len(kept)
                 _set_or_delete(content, path, kept)
     for path, record in state["scalars"].items():
-        if path not in desired and _retire_scalar(content, path, record):
+        if path not in desired and _retire_scalar(content, path, record, merge.user_keys):
             n_stale += 1
 
     recorded = {key: value for key, value in state.items() if key != "created"}
@@ -380,7 +399,7 @@ def unmerge_settings(
         removed += len(current) - len(kept)
         _set_or_delete(content, path, kept)
     for path, record in state.get("scalars", {}).items():
-        removed += _retire_scalar(content, path, record)
+        removed += _retire_scalar(content, path, record, merge.user_keys)
 
     delete = not content and state.get("created", True)
     actions = [f"UNMERGE {merge.file}: {removed} entries removed"]
@@ -419,6 +438,6 @@ def status_settings(repo_root: Path, agent: Agent, merge: SettingsMerge) -> str:
         if isinstance(value, list):
             have = current if isinstance(current, list) else []
             missing += sum(1 for e in value if e not in have)
-        elif current != value:
+        elif _without_user_keys(current, merge.user_keys) != value:
             missing += 1
     return "ok" if missing == 0 else f"patch needed ({missing} missing)"

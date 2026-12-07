@@ -7,6 +7,7 @@ import shutil
 import tomllib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from datetime import datetime
 from pathlib import Path
 
@@ -185,12 +186,22 @@ def _skill_names(source_dir: Path) -> list[str]:
     )
 
 
-def _rule_file_names(source_dir: Path) -> list[str]:
-    """Names of the generated rule files in *source_dir*."""
+def _rule_trigger(rule_file: Path) -> str:
+    """The ``trigger`` of a generated rule file, or an empty string."""
+    for line in rule_file.read_text().splitlines()[:3]:
+        if line.startswith("trigger: "):
+            return line.removeprefix("trigger: ")
+    return ""
+
+
+def _rule_file_names(source_dir: Path, triggers: list[str]) -> list[str]:
+    """Names of the generated rule files in *source_dir* having one of *triggers* (all if none)."""
     if not source_dir.is_dir():
         return []
     return sorted(
-        f.name for f in source_dir.glob(f"{RULE_FILE_PREFIX}*.md") if f.is_file()
+        f.name
+        for f in source_dir.glob(f"{RULE_FILE_PREFIX}*.md")
+        if f.is_file() and (not triggers or _rule_trigger(f) in triggers)
     )
 
 
@@ -226,7 +237,7 @@ def _rule_link_dir(repo_root: Path, agent: Agent, rule_files: RuleFiles) -> _Lin
         target_root=agent.install_path / rule_files.target,
         label=rule_files.target,
         kind="rule",
-        names=_rule_file_names,
+        names=partial(_rule_file_names, triggers=rule_files.triggers),
     )
 
 
@@ -236,6 +247,12 @@ def _link_dirs(repo_root: Path, agent: Agent) -> list[_LinkDir]:
     if agent.rule_files is not None:
         dirs.append(_rule_link_dir(repo_root, agent, agent.rule_files))
     return dirs
+
+
+def _unlinked_reason(link_dir: _LinkDir, name: str) -> str:
+    """Why the link *name* of *link_dir* is no longer wanted."""
+    gone = not (link_dir.source_dir / name).exists()
+    return f"{link_dir.kind} {'removed from repository' if gone else 'no longer linked'}"
 
 
 def _owned_links(source_dir: Path, target_root: Path) -> list[Path]:
@@ -265,7 +282,7 @@ def _install_link_dir(agent: Agent, link_dir: _LinkDir, dry_run: bool) -> list[s
     for entry in _owned_links(source_dir, target_root):
         if entry.name in names:
             continue
-        actions.append(f"UNLINK  {label}/{entry.name}: {link_dir.kind} removed from repository")
+        actions.append(f"UNLINK  {label}/{entry.name}: {_unlinked_reason(link_dir, entry.name)}")
         if not dry_run:
             entry.unlink()
 
@@ -332,9 +349,7 @@ def _status_link_dir(link_dir: _LinkDir) -> list[tuple[str, str]]:
 
     for entry in _owned_links(source_dir, target_root):
         if entry.name not in names:
-            results.append(
-                (f"{label}/{entry.name}", f"stale ({link_dir.kind} removed from repository)")
-            )
+            results.append((f"{label}/{entry.name}", f"stale ({_unlinked_reason(link_dir, entry.name)})"))
     return results
 
 
@@ -515,15 +530,30 @@ def migrate_agent_backups(agent: Agent, dry_run: bool = False) -> list[str]:
 
 
 GUARD_SOURCE = "hooks/pre-tool-guard.py"
+SCOPED_RULES_HOOK_SOURCE = "hooks/antigravity-scoped-rules.py"
+SCOPED_RULES_HOOK_NAME = "ai-rules-scoped-rules"
+
+
+def _declared_link(agent: Agent, source: str) -> Link | None:
+    return next((entry for entry in agent.links if entry.source == source), None)
+
+
+def _hook_link_row(repo_root: Path, agent: Agent, link: Link) -> tuple[str, str]:
+    source, target = _resolve_link(repo_root, agent, link)
+    linked = target.is_symlink() and target.resolve() == source
+    return ("link", "ok" if linked else "not linked (run ai-rules install)")
+
+
+def _python_row(consequence: str) -> tuple[str, str]:
+    python = shutil.which("python3")
+    return ("python3", f"ok ({python})" if python else f"not found: the hook cannot run, {consequence}")
 
 
 def status_guard(repo_root: Path, agent: Agent) -> list[tuple[str, str]]:
     """Return the pre-tool guard state (link, registration, python3), or [] if the agent has none."""
-    link = next((entry for entry in agent.links if entry.source == GUARD_SOURCE), None)
+    link = _declared_link(agent, GUARD_SOURCE)
     if link is None:
         return []
-    source, target = _resolve_link(repo_root, agent, link)
-    linked = target.is_symlink() and target.resolve() == source
 
     try:
         settings = json.loads((agent.install_path / "settings.json").read_text())
@@ -537,11 +567,34 @@ def status_guard(repo_root: Path, agent: Agent) -> list[tuple[str, str]]:
         for hook in entry.get("hooks", []) if isinstance(hook, dict)
     )
 
-    python = shutil.which("python3")
     return [
-        ("link", "ok" if linked else "not linked (run ai-rules install)"),
+        _hook_link_row(repo_root, agent, link),
         ("registration", "ok" if registered else "not registered in settings.json (run ai-rules update)"),
-        ("python3", f"ok ({python})" if python else "not found: the hook cannot run, the permission rules still apply"),
+        _python_row("the permission rules still apply"),
+    ]
+
+
+def _scoped_rules_registration(agent: Agent) -> str:
+    try:
+        hooks = json.loads((agent.install_path / "config" / "hooks.json").read_text())
+    except FileNotFoundError:
+        hooks = {}
+    except (OSError, ValueError):
+        return "parse error"
+    if isinstance(hooks, dict) and SCOPED_RULES_HOOK_NAME in hooks:
+        return "ok"
+    return "not registered in hooks.json (run ai-rules update)"
+
+
+def status_scoped_rules_hook(repo_root: Path, agent: Agent) -> list[tuple[str, str]]:
+    """Return the scoped-rules hook state (link, registration, python3), or [] if the agent has none."""
+    link = _declared_link(agent, SCOPED_RULES_HOOK_SOURCE)
+    if link is None:
+        return []
+    return [
+        _hook_link_row(repo_root, agent, link),
+        ("registration", _scoped_rules_registration(agent)),
+        _python_row("the scoped rules are not loaded"),
     ]
 
 

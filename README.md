@@ -14,7 +14,7 @@ supported AI assistants.
 |---------------|--------------|-------------------------------|-----------------------------|
 | `claude`      | Claude Code  | `agents/claude/CLAUDE.md`     | native imports              |
 | `codex`       | Codex        | `agents/codex/AGENTS.md`      | generated flat file         |
-| `antigravity` | Antigravity  | `agents/antigravity/rules/`   | generated rule files        |
+| `antigravity` | Antigravity  | `agents/antigravity/rules/`   | generated rule files, hook  |
 
 What each assistant reads and enforces, with sources: `docs/agents-capabilities.md`.
 
@@ -29,7 +29,8 @@ ai-rules/
 │   │   ├── AGENTS.md       # Codex entry point (flat file, generated via `ai-rules generate`)
 │   │   └── AGENTS.src.md   # Template of the Codex flat file (core and scoped rules)
 │   └── antigravity/
-│       └── rules/          # One Antigravity rule per core/ and rules/ file (generated)
+│       ├── rules/          # One Antigravity rule per core/ and rules/ file (generated)
+│       └── hooks.json      # Entry of the scoped-rules hook, merged into ~/.gemini/config/hooks.json
 ├── core/                   # Always-loaded core rules (5 files, ≤ 200 lines / 10 KiB)
 ├── rules/                  # Scoped rules (`paths:` frontmatter, loaded when a matching file is touched); naming, error-handling, testing and logging are a common file plus one file per language (`naming-python.md`, `testing-go.md`, …) for shell, Python, JavaScript/TypeScript, Go, PHP and Rust
 │   ├── naming.md
@@ -51,10 +52,11 @@ ai-rules/
 ├── templates/              # On-demand references, not auto-loaded
 │   └── ci-triggers.md      # experimental CI triggers pattern
 ├── hooks/
-│   └── pre-tool-guard.py   # Claude Code PreToolUse hook on Bash (logic in src/ai_rules/guard.py)
+│   ├── pre-tool-guard.py   # Claude Code PreToolUse hook on Bash (logic in src/ai_rules/guard.py)
+│   └── antigravity-scoped-rules.py  # Antigravity hook injecting the scoped rules
 ├── docs/
 │   ├── metrics/            # Context-cost measurements per version (baseline-0.6.1.md, then 0.7.0.md to 0.12.0.md)
-│   ├── specs/              # Specifications (0001 pre-tool guard, 0002 finish and release, 0003 Antigravity, 0004 language split)
+│   ├── specs/              # Specifications (0001 pre-tool guard, 0002 finish and release, 0003 Antigravity, 0004 language split, 0005 Antigravity scoped-rules hook)
 │   ├── skills.md           # How to write a skill (format, description style, derived skills)
 │   └── sources.md          # Register of the standards and upstream projects relied on, with review dates
 ├── scripts/
@@ -210,7 +212,8 @@ For each declared link in `agents.toml`, `ai-rules install`:
 | `~/.claude/CLAUDE.md`      | `agents/claude/CLAUDE.md`         |
 | `~/.claude/rules`          | `rules/`                          |
 | `~/.codex/AGENTS.md`       | `agents/codex/AGENTS.md`          |
-| `~/.gemini/config/rules/ai-rules-<name>.md` | `agents/antigravity/rules/ai-rules-<name>.md` (one per file) |
+| `~/.gemini/config/rules/ai-rules-<name>.md` | `agents/antigravity/rules/ai-rules-<name>.md` (one per core rule) |
+| `~/.gemini/config/hooks/ai-rules-scoped-rules.py` | `hooks/antigravity-scoped-rules.py` |
 
 Config patches applied:
 
@@ -223,12 +226,13 @@ Settings merge (`[[agents.*.settings_merge]]` in `agents.toml`):
 | File                       | Fragment        | Keys owned by ai-rules                                      |
 |----------------------------|-----------------|-------------------------------------------------------------|
 | `~/.claude/settings.json`  | `settings.json` | `permissions.allow`, `permissions.ask`, `permissions.deny`, `hooks` |
+| `~/.gemini/config/hooks.json` | `agents/antigravity/hooks.json` | `ai-rules-scoped-rules` |
 
 `~/.claude/settings.json` is a regular file, not a symlink: Claude Code writes its own keys into it (plugins, `/permissions`, theme), which would otherwise land in this repository. ai-rules adds its list entries and scalars (`allow`, `ask` and `deny` rules; `git commit`, `git push`, `rm`, `npx` and `chmod` ask first, destructive variants such as `rm -r`, `git push --force`, `git reset --hard` and `git clean` are denied, `--force-with-lease` still asks), never touches other keys, and records what it added in `$XDG_STATE_HOME/ai-rules/state/claude-settings.json`. `ai-rules update` retires entries that left the fragment. A legacy symlinked install is migrated automatically: the content is backed up to `$XDG_STATE_HOME/ai-rules/backups/claude/` and replaced by a regular file with the same content.
 
 Skill directories (`[[agents.*.skill_dirs]]` in `agents.toml`): each sub-folder of `source` that holds a `SKILL.md` is linked to `<install_dir>/<target>/<folder name>`, one symlink per skill, so skills you write yourself live in the same directory and are never touched. `ai-rules update` unlinks the skills that were deleted from the repository (only symlinks pointing into the source directory are considered ai-rules', never other entries); a real folder with the same name is backed up first. `status` lists one line per skill (`ok`, `not installed`, `symlink mismatch`, `exists (not a symlink)`, `stale`). Claude Code links them under `~/.claude/skills/`, Codex under `~/.agents/skills/` (the user skills directory Codex scans) and Antigravity under `~/.gemini/config/skills/`; a target starting with `~` or an absolute path is not relative to `install_dir`.
 
-Rule files (`rule_files` in `agents.toml`): the files `ai-rules generate` writes for Antigravity are linked the same way, one symlink per file, into `~/.gemini/config/rules/`; rules you write yourself in that directory are never touched, a real file with an `ai-rules-` name is backed up first, and `status` lists one line per rule file.
+Rule files (`rule_files` in `agents.toml`): the files `ai-rules generate` writes for Antigravity are linked the same way, one symlink per file, into `~/.gemini/config/rules/` (only the `always_on` ones, `triggers` in `agents.toml`: the hook below loads the others); rules you write yourself in that directory are never touched, a real file with an `ai-rules-` name is backed up first, and `status` lists one line per rule file.
 
 Stale links: a symlink in the agent's install directory, or in one of its direct sub-directories such as `hooks/`, that points into this repository but is no longer declared in `[[agents.*.links]]` (a link renamed or removed in a later version). `status` reports it as `stale (link no longer declared)`; `install`, `update` and `remove` unlink it and restore a backed-up file of the same name. Links pointing elsewhere, linked directories, skill and rule-file directories are left alone. When a link is unlinked, a backup kept under a former key of the agent (`former_keys` in `agents.toml`) is restored if the agent has none of its own: Antigravity restores a `GEMINI.md` backed up by the former `gemini` agent.
 
@@ -286,6 +290,7 @@ Options: `--commit` (tag another commit than the head of the remote base), `--ba
 - Migration from 0.9.x: run `ai-rules update` to link the pre-tool guard and register it in `~/.claude/settings.json`.
 - Migration from 0.8.x: run `ai-rules update` to link the twelve new skills; `rules/release.md` disappears with the `rules/` link, and release notes are extracted with `skills/ai-rules-releasing/scripts/extract-changelog.sh` instead of `scripts/extract-changelog.sh`.
 - Migration from 0.7.x: run `ai-rules update`. The `~/.claude/core` (0.8.0-dev builds only), `~/.gemini/core` and `~/.gemini/rules` links are not used; since 0.10.0, `ai-rules update` removes them as stale links.
+- Migration from 0.12.x: run `ai-rules update antigravity`. It removes the scoped rule links from `~/.gemini/config/rules/`, links the scoped-rules hook and registers it in `~/.gemini/config/hooks.json`.
 - Migration from 0.10.x (breaking): the `gemini` agent is replaced by `antigravity`. Run `ai-rules update`: it removes the `~/.gemini/GEMINI.md` link (restoring a backed-up `GEMINI.md` if there is one), links the rules into `~/.gemini/config/rules/` and the skills into `~/.gemini/config/skills/`. `ai-rules install gemini` now fails as an unknown agent, and an unknown agent key exits with code 2 instead of 1.
 
 ### Codex: a generated flat file
@@ -310,9 +315,31 @@ file:
   pattern anchored with `**/` (`bin/**` becomes `**/bin/**`), since Antigravity
   matches globs against absolute paths.
 
-**Known limit:** the Antigravity CLI (`agy` 1.5.22) does not apply `glob` rules,
-so only the five core rules are in effect there; the scoped rules are not loaded.
-The IDE was not checked.
+The Antigravity CLI (`agy` 1.5.22 to 1.5.25) does not apply `glob` rules, so
+only the core rules are linked and a hook loads the scoped ones.
+
+#### Scoped-rules hook (Antigravity)
+
+`ai-rules install` links `hooks/antigravity-scoped-rules.py` into
+`~/.gemini/config/hooks/` and registers it in `~/.gemini/config/hooks.json`
+under the name `ai-rules-scoped-rules`; your other hooks are left alone. When
+the agent reads, writes or edits a file, the hook notes its path; before the
+next model call it injects the scoped rules whose globs match, each once per
+conversation. Globs are matched against the path relative to the workspace.
+
+- Files seen only through shell commands (`cat`, `sed`) load nothing.
+- Whether a rule injected before a conversation compaction survives it is not
+  known.
+- The hook is checked in the CLI only; the Antigravity app and IDE are not.
+- It needs `python3` (standard library only). If it fails, Antigravity logs it
+  (`~/.gemini/antigravity-cli/cli.log`) and goes on with the core rules.
+- `ai-rules status antigravity` shows its link, registration and `python3`.
+  Turn it off with `"enabled": false` in its entry of `hooks.json` (an
+  `ai-rules update` removes that key).
+- Its per-conversation state is in `$XDG_STATE_HOME/ai-rules/antigravity/`,
+  deleted after 30 days.
+
+Specification: `docs/specs/0005-antigravity-scoped-rules-hook.md`.
 
 Antigravity cuts a rule file beyond 24,000 bytes and demotes always-on rules
 beyond 20,000 tokens to a file path: `ai-rules verify` fails before either

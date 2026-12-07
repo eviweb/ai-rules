@@ -147,7 +147,9 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] `docs/agents-capabilities.md`, each fact with the agent version and its source
 - [x] Provenance header in generated files (no version: decided in spec 0003), `verify` extended to Antigravity limits and skills
 - [x] Manual check in `agy` (2026-12-07): the `always_on` rules are loaded; the CLI never applies the glob rules, and `model_decision` is not reliable (`docs/agents-capabilities.md`)
-- [ ] 0.13.0: load the Antigravity scoped rules through a `PreInvocation` hook (spec first; first, a cheap probe that a global hook can inject text); check the IDE too
+- [x] 0.13.0: load the Antigravity scoped rules through a `PreInvocation` hook (spec 0005)
+- [ ] Check the scoped-rules hook in the Antigravity app and IDE
+- [ ] Give the Antigravity core rules a `description`: the app's customization panel shows the provenance comment instead of a title
 - [ ] After 0.11.0, once usage feedback asks for it: single `permissions.toml` source, Codex execution policy (`~/.codex/rules/ai-rules.rules`), Codex flat file reduced for its token cost (the 32 KiB limit does not apply to the global file, experiment of 2026-12-03) and the `project_doc_max_bytes` patch kept or dropped
 ### 0.12.0 — Close the gaps seen in use (decided 2026-12-03)
 - [x] `ai-rules finish` updates the title and body of the pull request that already exists (spec 0002, F4 step 3): after a failed check or a review fix, the new commit lands on a pull request still showing the first title and body

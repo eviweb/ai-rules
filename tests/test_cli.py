@@ -645,3 +645,13 @@ def test_status_reports_an_undecodable_model_tiers_file_without_failing(
 
     assert result.exit_code == 0
     assert "unreadable:" in result.output
+
+
+def test_status_shows_the_scoped_rules_hook_of_antigravity(tmp_path: Path) -> None:
+    repository = Path(__file__).resolve().parent.parent
+    env = {"AI_RULES_HOME": str(repository), "HOME": str(tmp_path)}
+
+    result = RUNNER.invoke(app, ["status", "antigravity"], env=env)
+
+    assert "[hook] scoped-rules" in result.output
+    assert "not registered in hooks.json" in result.output

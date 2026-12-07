@@ -461,3 +461,76 @@ def test_unmerge_removes_only_the_hook_entry_it_added(repo_root: Path, install_d
     unmerge(repo_root, hook_agent)
 
     assert read_json(install_dir / "settings.json")["hooks"] == {"PreToolUse": [USER_PRE_TOOL], "Stop": USER_STOP}
+
+
+# --- a value ai-rules owns as a whole, and who created the file (spec 0005, I1, I2) ---
+
+
+def hook_merge_agent(install_dir: Path) -> Agent:
+    return make_agent(install_dir, owned=["my-hook"])
+
+
+def test_unmerge_does_not_restore_a_value_ai_rules_had_set_itself(
+    repo_root: Path, install_dir: Path
+) -> None:
+    agent = hook_merge_agent(install_dir)
+    write_json(install_dir / "settings.json", {"other": 1})
+    write_json(repo_root / "settings.json", {"my-hook": {"timeout": 5}})
+    merge(repo_root, agent)
+    write_json(repo_root / "settings.json", {"my-hook": {"timeout": 9}})
+    merge(repo_root, agent)
+
+    unmerge(repo_root, agent)
+
+    assert read_json(install_dir / "settings.json") == {"other": 1}
+
+
+def test_unmerge_restores_the_value_the_user_had(repo_root: Path, install_dir: Path) -> None:
+    agent = hook_merge_agent(install_dir)
+    write_json(install_dir / "settings.json", {"my-hook": "mine"})
+    write_json(repo_root / "settings.json", {"my-hook": "ai-rules"})
+    merge(repo_root, agent)
+    write_json(repo_root / "settings.json", {"my-hook": "ai-rules v2"})
+    merge(repo_root, agent)
+
+    unmerge(repo_root, agent)
+
+    assert read_json(install_dir / "settings.json") == {"my-hook": "mine"}
+
+
+def test_unmerge_deletes_the_empty_file_ai_rules_created(repo_root: Path, install_dir: Path) -> None:
+    agent = hook_merge_agent(install_dir)
+    write_json(repo_root / "settings.json", {"my-hook": 1})
+    merge(repo_root, agent)
+    merge(repo_root, agent)
+
+    unmerge(repo_root, agent)
+
+    assert not (install_dir / "settings.json").exists()
+
+
+def test_unmerge_keeps_an_empty_file_that_existed_before(repo_root: Path, install_dir: Path) -> None:
+    agent = hook_merge_agent(install_dir)
+    write_json(install_dir / "settings.json", {})
+    write_json(repo_root / "settings.json", {"my-hook": 1})
+    merge(repo_root, agent)
+
+    unmerge(repo_root, agent)
+
+    assert read_json(install_dir / "settings.json") == {}
+
+
+def test_unmerge_with_a_state_of_an_earlier_version_deletes_an_empty_file(
+    repo_root: Path, install_dir: Path, xdg_state_home: Path
+) -> None:
+    agent = hook_merge_agent(install_dir)
+    write_json(install_dir / "settings.json", {"my-hook": 1})
+    write_json(repo_root / "settings.json", {"my-hook": 1})
+    state = state_file(xdg_state_home)
+    state.parent.mkdir(parents=True)
+    write_json(state, {"version": 1, "added": {}, "scalars": {"my-hook": {"set": 1}}})
+    merge(repo_root, agent)
+
+    unmerge(repo_root, agent)
+
+    assert not (install_dir / "settings.json").exists()

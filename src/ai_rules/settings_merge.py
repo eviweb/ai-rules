@@ -228,8 +228,8 @@ def _apply_scalar(
     new_record: dict[str, Any] = {"set": value}
     if record is not None and "previous" in record:
         new_record["previous"] = record["previous"]
-    elif current is not _MISSING:
-        new_record["previous"] = current
+    elif current is not _MISSING and (record is None or current != record["set"]):
+        new_record["previous"] = current  # the user's value, not one ai-rules had set
     _set(content, path, value)
     return new_record, True
 
@@ -242,6 +242,15 @@ def _retire_scalar(content: dict[str, Any], path: str, record: dict[str, Any]) -
     else:
         _delete(content, path)
     return True
+
+
+def _created_the_file(
+    target: Path, legacy: bool, state_path: Path, state: dict[str, Any]
+) -> bool | None:
+    """Whether ai-rules created *target*; None for a state written before this was recorded."""
+    if legacy or not target.exists():
+        return True
+    return state.get("created") if state_path.exists() else False
 
 
 def merge_settings(
@@ -308,8 +317,13 @@ def merge_settings(
         if path not in desired and _retire_scalar(content, path, record):
             n_stale += 1
 
-    if not legacy and content == original and state == new_state:
+    recorded = {key: value for key, value in state.items() if key != "created"}
+    if not legacy and content == original and recorded == new_state:
         return [f"OK      {merge.file}: already merged"]
+
+    created = _created_the_file(target, legacy, state_path, state)
+    if created is not None:
+        new_state["created"] = created
 
     had_file = legacy or (target.exists() and content != original)
     if had_file:
@@ -368,14 +382,15 @@ def unmerge_settings(
     for path, record in state.get("scalars", {}).items():
         removed += _retire_scalar(content, path, record)
 
+    delete = not content and state.get("created", True)
     actions = [f"UNMERGE {merge.file}: {removed} entries removed"]
-    if not content:
+    if delete:
         actions.append(f"DELETE  {merge.file}: empty after removal")
     if not dry_run:
-        if content:
-            _write_json(target, content)
-        else:
+        if delete:
             target.unlink()
+        else:
+            _write_json(target, content)
         state_path.unlink()
     return actions
 

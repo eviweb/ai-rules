@@ -153,7 +153,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] `docs/metrics/0.10.0.md` and `docs/metrics/0.11.0.md` (`scripts/measure-context.sh`): the 1.0.0 gate needs the metrics of every version
 - [x] Tidy `TODO.md` and `ROADMAP.md`: tick what is done (TDD scope clause for config and infra, to confirm), align the passages that still describe the session-start bootstrap as planned
 - [x] Language split of `naming`, `error-handling`, `testing`, `logging` (R4 item), adding PHP and Rust: spec `docs/specs/0004-language-split.md` (approach: one rule file per language; the Codex flat file grows to about 58 KB, dealt with by the Codex 32 KiB item)
-- [ ] After the split: measure with `/context` the rules loaded by reading one `.py` file and one `test_*.py` file in a fresh session, record it in `docs/metrics/0.12.0.md` (spec 0004, T3); if the cost per rule file outweighs the bytes saved, reconsider the split
+- [x] After the split: `/context` measured before and after (`docs/metrics/0.12.0.md`, spec 0004 T3): reading a `.py` file costs 1.4k tokens less, a test file 0.2k less, no measurable overhead per rule file; the split is kept
 - [x] Model tiers audit of 2026-12-03, findings fixed: unreadable or non-UTF-8 file no longer crashes `status` (T-F1), only `YYYY-MM-DD` dates (T-F2), a future date is reported (T-F3), parsing edge cases pinned (T-F5)
 - [ ] Model tiers audit, optional leftovers: the threshold test restates a constant and the skill says "three months" for 90 days (T-F4); test names miss the unit (T-F6)
 - After the four: stock-taking (2026-12-03), then the Codex experiment (done 2026-12-03: Codex 0.173.0 does not cut the global file; what remains is its token cost), evals and permissions

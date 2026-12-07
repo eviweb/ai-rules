@@ -632,3 +632,16 @@ def test_verify_with_a_key_checks_only_that_agent(repo: Path) -> None:
     assert result.exit_code == 0
     assert "agents/antigravity/rules/" not in result.output
     assert "skills/" not in result.output
+
+
+def test_status_reports_an_undecodable_model_tiers_file_without_failing(
+    repo: Path, xdg_config_home: Path
+) -> None:
+    tiers = xdg_config_home / "ai-rules" / "model-tiers.md"
+    tiers.parent.mkdir(parents=True)
+    tiers.write_bytes(b"checked: 2026-11-26\ncaf\xe9\n")
+
+    result = invoke(["status", "claude"], repo)
+
+    assert result.exit_code == 0
+    assert "unreadable:" in result.output

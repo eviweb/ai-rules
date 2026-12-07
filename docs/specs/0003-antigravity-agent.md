@@ -1,6 +1,6 @@
 # 0003 — Antigravity agent, agent capabilities and extended `verify`
 
-Status: approved 2026-12-01. 0.11.0 cycle, roadmap phase 6 (part). Breaking: the `gemini` agent is removed.
+Status: approved 2026-12-01. 0.11.0 cycle, roadmap phase 6 (part). Breaking: the `gemini` agent is removed. Amended 2026-12-07 (A4): the description is quoted, and the Antigravity CLI turned out not to apply `trigger: glob` rules.
 
 ## Problem and goal
 
@@ -27,9 +27,11 @@ Antigravity agent
 - **A1** `agents.toml` shall declare an `antigravity` agent named "Antigravity", installed in `~/.gemini`, and no `gemini` agent.
 - **A2** `ai-rules generate` shall write one file per source to `agents/antigravity/rules/ai-rules-<name>.md`, where `<name>` is the source file name without `.md`: one for each `core/*.md` file and one for each `rules/*.md` file.
 - **A3** A file generated from `core/` shall start with the frontmatter `trigger: always_on`.
-- **A4** A file generated from `rules/` shall start with the frontmatter `trigger: glob`, `description` set to the text of the source's first `# ` heading, and `globs` set to one string holding the source's `paths:` patterns separated by `, `, where:
+- **A4** A file generated from `rules/` shall start with the frontmatter `trigger: glob`, `description` set to the text of the source's first `# ` heading as a double-quoted string, and `globs` set to one string holding the source's `paths:` patterns separated by `, `, where:
   - a brace group is expanded into one pattern per alternative (`**/*.{js,ts,tsx}` gives `**/*.js, **/*.ts, **/*.tsx`);
   - a pattern that does not start with `**/` is prefixed with `**/` (`bin/**` gives `**/bin/**`, `VERSION` gives `**/VERSION`).
+
+  Known limit, observed on 2026-12-07 with `agy` 1.5.22 (`--mode plan -p`): the CLI never adds a glob rule after the agent reads a matching file, so only the `core/` rules apply there. `trigger: model_decision` was tried and dropped: the model asked for three of the six matching rules in one run and none in the next. Loading the scoped rules through a `PreInvocation` hook is the planned answer (`TODO.md`).
 - **A5** The body of a generated file shall be the body of its source without its frontmatter, preceded by the provenance header of H1.
 - **A6** The `antigravity` agent shall link each generated file to `~/.gemini/config/rules/<file name>`, one symlink per file, so that files the user puts in that directory are never touched.
 - **A7** A symlink in `~/.gemini/config/rules/` that points into `agents/antigravity/rules/` to a file that no longer exists shall be removed by `install` and `update`; `remove` shall remove every symlink pointing into that directory. Other entries shall be left alone. `status` shall show one line per rule file, with the same states as skills (`ok`, `not installed`, `symlink mismatch`, `exists (not a symlink)`, `stale`).
@@ -61,7 +63,7 @@ Provenance header
 Given rules/shell.md with paths "**/*.sh", "**/*.bash", "bin/**" and "scripts/**"
 When the user runs "ai-rules generate antigravity"
 Then agents/antigravity/rules/ai-rules-shell.md starts with "trigger: glob",
-  "description: Shell Scripts" and "globs: **/*.sh, **/*.bash, **/bin/**, **/scripts/**"
+  'description: "Shell Scripts"' and "globs: **/*.sh, **/*.bash, **/bin/**, **/scripts/**"
 And the provenance header names rules/shell.md
 
 Given rules/naming.md with the path "**/*.{js,ts,tsx}"

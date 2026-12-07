@@ -310,6 +310,10 @@ file:
   pattern anchored with `**/` (`bin/**` becomes `**/bin/**`), since Antigravity
   matches globs against absolute paths.
 
+**Known limit:** the Antigravity CLI (`agy` 1.5.22) does not apply `glob` rules,
+so only the five core rules are in effect there; the scoped rules are not loaded.
+The IDE was not checked.
+
 Antigravity cuts a rule file beyond 24,000 bytes and demotes always-on rules
 beyond 20,000 tokens to a file path: `ai-rules verify` fails before either
 happens. `~/.gemini/GEMINI.md` is no longer managed by ai-rules: it is yours.

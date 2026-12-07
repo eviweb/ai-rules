@@ -9,7 +9,7 @@ Checked on 2026-12-01. Sources: the vendor documentation (URL), the documentatio
 | Capability | Claude Code | Codex 0.172.0 | Antigravity 1.5.20 |
 |---|---|---|---|
 | Global instructions | `~/.claude/CLAUDE.md`, `@path` imports | `~/.codex/AGENTS.md`, one flat file | `~/.gemini/config/rules/*.md`, one file per rule |
-| Conditional rules | `~/.claude/rules/*.md` with `paths:` | none | `trigger: glob` with `globs` |
+| Conditional rules | `~/.claude/rules/*.md` with `paths:` | none | `trigger: glob` with `globs`: documented, not applied by the CLI |
 | Skills | `~/.claude/skills/` | `~/.agents/skills/` | `~/.gemini/config/skills/`, also `~/.agents/skills/` |
 | Hooks | `settings.json` `hooks` | `~/.codex/hooks.json` or `[hooks]` in `config.toml` | exist, format unverified |
 | Permissions | `settings.json` `permissions` | `~/.codex/rules/*.rules` (experimental) | `permission.allow` in the CLI `settings.json` |
@@ -55,10 +55,11 @@ Antigravity reads `~/.gemini`. Its documentation is embedded in the binary (`~/.
 | Permissions | `permission.allow` in `~/.gemini/antigravity-cli/settings.json` pre-approves file writes; format unverified | `strings ~/.gemini/bin/agy` (changelog) |
 | Format check | `agy plugin validate --strict` on a plugin holding the 19 generated rules and the 16 skills: "Validation passed", no warning on rules or skills. The validator checks a plugin "the way the plugin loader reads it": a probe showed it rejects an unknown `trigger` and invalid frontmatter YAML, and warns on a `glob` rule without `globs`, so the unquoted `globs: **/…` value is accepted by the loader's parser | `agy plugin validate`, 2026-12-01 |
 | Observed | With the 80 KB `~/.gemini/GEMINI.md` of ai-rules 0.10 (before this change), Antigravity applied the global rules, reading the truncated file in two parts, and used the skills of `~/.agents/skills/` | the user, 2026-11-30 |
-| Not yet checked | That a `trigger: glob` rule (`shell`) is applied when the agent works on a `.sh` file and not on a `.py` file, and that the five `always_on` rules are in context from the first turn | pending, `TODO.md` R6 |
+| Observed (CLI) | The five `always_on` rules are in context from the first turn. A `trigger: glob` rule is never added after the agent reads a matching file, global (`.py`, `.sh`) or of the workspace (`.sh`). `model_decision`: a workspace rule was read and applied; with the global rules the model asked for three of the six matching a Python file in one run (the read outside the workspace needs a permission, denied in headless mode) and for none in the next | `agy` 1.5.22 `--mode plan -p`, conversation transcripts, 2026-12-07 |
+| Not yet checked | The same in the Antigravity IDE; whether a global `PreInvocation` hook can inject rule text | `TODO.md` |
 
 ## How ai-rules uses these capabilities
 
 - **Claude Code** gets the rules through imports and `paths:`, so nothing is generated for it. The pre-tool guard and the permission lists are merged into `settings.json` (spec 0001).
 - **Codex** has no conditional rules and no imports. Its `AGENTS.md` is generated with the core and every scoped rule inlined, each with an "Applies when working on" note. The file is 56 KB, above the 32 KiB default, but Codex 0.173.0 does not cut the global file (experiment of 2026-12-03, see the size limit row): its cost is the roughly 20k tokens it adds to every session, not truncation. Reducing it and generating an execution policy are deferred until usage feedback asks for them.
-- **Antigravity** gets one generated file per rule, so it loads the scoped rules on their globs as Claude Code does (spec 0003). `ai-rules verify` enforces the 24,000-byte and 20,000-token limits.
+- **Antigravity** gets one generated file per rule, the core `always_on` and each scoped rule on its globs (spec 0003). **In the CLI only the core rules apply today**: it does not honour the globs. `ai-rules verify` enforces the 24,000-byte and 20,000-token limits.

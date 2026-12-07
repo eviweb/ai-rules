@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Antigravity scoped-rules hook (spec `docs/specs/0005-antigravity-scoped-rules-hook.md`): after the agent reads, writes or edits a file, the rules whose globs match it are injected before its next step, once per conversation. The CLI never loaded them from their globs. `ai-rules status antigravity` reports the hook. Run `ai-rules update` after upgrading
+
+### Changed
+
+- Only the `always_on` Antigravity rules are linked into `~/.gemini/config/rules/`; `ai-rules update` removes the links of the scoped ones, now loaded by the hook
+
+### Fixed
+
+- Settings merge: after an update changed a value owned by ai-rules, `ai-rules remove` restored the former ai-rules value instead of removing the key. It also no longer deletes an emptied settings file that existed before an install made from this version
+
 ## [0.12.0] - 2026-12-07
 
 The topic rules are split by language, with PHP and Rust added; `ai-rules finish` updates an open pull request, and `ai-rules status` no longer crashes on a bad model tiers file. Known limit, wrongly stated in 0.11.0: the Antigravity CLI loads only the core rules. Run `ai-rules update` after upgrading.

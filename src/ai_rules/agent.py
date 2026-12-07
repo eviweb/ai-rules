@@ -52,10 +52,13 @@ class RuleFiles:
 
     *output* is the repository directory ``ai-rules generate`` writes them to;
     *target* the directory, relative to ``install_dir``, receiving the links.
+    Where *triggers* is given, only the files with one of these frontmatter
+    ``trigger`` values are linked.
     """
 
     output: str
     target: str
+    triggers: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -104,7 +107,11 @@ def load_agents(config_path: Path) -> dict[str, Agent]:
         ]
         rule_files_data = agent_data.get("rule_files")
         rule_files = (
-            RuleFiles(output=rule_files_data["output"], target=rule_files_data["target"])
+            RuleFiles(
+                output=rule_files_data["output"],
+                target=rule_files_data["target"],
+                triggers=list(rule_files_data.get("triggers", [])),
+            )
             if rule_files_data
             else None
         )

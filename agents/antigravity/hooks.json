@@ -1,0 +1,23 @@
+{
+  "ai-rules-scoped-rules": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -I -S \"$HOME/.gemini/config/hooks/ai-rules-scoped-rules.py\"",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "read_file|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -S \"$HOME/.gemini/config/hooks/ai-rules-scoped-rules.py\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

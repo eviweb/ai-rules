@@ -124,3 +124,13 @@ def test_load_agents_reads_former_keys(tmp_path: Path) -> None:
 
 def test_load_agents_former_keys_default_to_empty(config_file: Path) -> None:
     assert load_agents(config_file)["claude"].former_keys == []
+
+
+def test_load_agents_reads_the_triggers_of_rule_files(tmp_path: Path) -> None:
+    config = tmp_path / "agents.toml"
+    config.write_text(
+        '[agents.a]\nname = "A"\ninstall_dir = "~/.a"\n'
+        'rule_files = { output = "out", target = "rules", triggers = ["always_on"] }\n'
+    )
+
+    assert load_agents(config)["a"].rule_files == RuleFiles(output="out", target="rules", triggers=["always_on"])

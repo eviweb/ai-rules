@@ -272,3 +272,64 @@ def test_former_key_backup_is_not_used_by_an_agent_without_former_keys(
     install_agent(repo_root, agent)
 
     assert not (install_dir / "GEMINI.md").exists()
+
+
+# --- only the rules of the declared triggers are linked (spec 0005, I3) ---
+
+
+@pytest.fixture()
+def triggered_repo(repo_root: Path) -> Path:
+    """The rule files with their frontmatter: language always on, shell on its globs."""
+    output = repo_root / OUTPUT
+    (output / "ai-rules-language.md").write_text("---\ntrigger: always_on\n---\nlanguage\n")
+    (output / "ai-rules-shell.md").write_text("---\ntrigger: glob\nglobs: **/*.sh\n---\nshell\n")
+    return repo_root
+
+
+def always_on_only(install_dir: Path) -> Agent:
+    agent = make_antigravity(install_dir)
+    agent.rule_files = RuleFiles(output=OUTPUT, target="config/rules", triggers=["always_on"])
+    return agent
+
+
+def test_install_unlinks_the_scoped_rules_of_an_earlier_install_and_keeps_user_rules(
+    triggered_repo: Path, install_dir: Path, rules_dir: Path
+) -> None:
+    install_agent(triggered_repo, make_antigravity(install_dir))
+    (rules_dir / "my-rule.md").write_text("mine\n")
+
+    actions = install_agent(triggered_repo, always_on_only(install_dir))
+
+    assert "UNLINK  config/rules/ai-rules-shell.md: rule no longer linked" in actions
+    assert sorted(p.name for p in rules_dir.iterdir()) == ["ai-rules-language.md", "my-rule.md"]
+
+
+def test_remove_unlinks_a_scoped_rule_left_by_an_earlier_install(
+    triggered_repo: Path, install_dir: Path, rules_dir: Path
+) -> None:
+    install_agent(triggered_repo, make_antigravity(install_dir))
+
+    remove_agent(triggered_repo, always_on_only(install_dir))
+
+    assert _repository_links(install_dir, triggered_repo) == []
+
+
+def test_status_lists_no_line_for_a_rule_that_is_not_linked(
+    triggered_repo: Path, install_dir: Path
+) -> None:
+    agent = always_on_only(install_dir)
+    install_agent(triggered_repo, agent)
+
+    status = dict(status_agent(triggered_repo, agent))
+
+    assert status == {"config/rules/ai-rules-language.md": "ok"}
+
+
+def test_status_reports_a_scoped_link_of_an_earlier_install(
+    triggered_repo: Path, install_dir: Path
+) -> None:
+    install_agent(triggered_repo, make_antigravity(install_dir))
+
+    status = dict(status_agent(triggered_repo, always_on_only(install_dir)))
+
+    assert status["config/rules/ai-rules-shell.md"] == "stale (rule no longer linked)"

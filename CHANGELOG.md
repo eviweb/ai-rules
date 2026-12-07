@@ -6,13 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-07
+
+The topic rules are split by language, with PHP and Rust added; `ai-rules finish` updates an open pull request, and `ai-rules status` no longer crashes on a bad model tiers file. Known limit, wrongly stated in 0.11.0: the Antigravity CLI loads only the core rules. Run `ai-rules update` after upgrading.
+
 ### Added
 
-- PHP and Rust rules (spec `docs/specs/0004-language-split.md`): `naming`, `error-handling`, `logging` and `testing` each gain a `-php` and a `-rust` file of about 0.5 KB, loaded on `*.php` and `*.rs` files (`testing-php` on `*Test.php` and `tests/**/*.php`, `testing-rust` on `tests/**/*.rs` and `tests.rs`; unit tests written inline in a Rust source are not matched). PHP follows PSR-1 and the PER Coding Style (the successor of PSR-12), PSR-3 and PHPUnit; the naming and error-handling files say that a style imposed by the project, such as the Moodle coding style, wins. Rust follows RFC 430, `thiserror` and `anyhow`, `tracing` and `cargo test`. The Codex flat file is now 56 KB
+- PHP and Rust rules (spec `docs/specs/0004-language-split.md`): `naming`, `error-handling`, `logging` and `testing` each gain a `-php` and a `-rust` file of about 0.5 KB, loaded on `*.php` and `*.rs` files (`testing-php` on `*Test.php` and `tests/**/*.php`, `testing-rust` on `tests/**/*.rs` and `tests.rs`; unit tests written inline in a Rust source are not matched). PHP follows PSR-1 and the PER Coding Style (the successor of PSR-12), PSR-3 and PHPUnit; the naming and error-handling files say that a style imposed by the project, such as the Moodle coding style, wins. Rust follows RFC 430, `thiserror` and `anyhow`, `tracing` and `cargo test`. The Codex flat file goes from 50 to 56 KB with the split and these files
 
 ### Changed
 
-- `naming`, `error-handling`, `testing` and `logging` are split by language (spec `docs/specs/0004-language-split.md`): each keeps a common file (`rules/naming.md`, …) and gains one file per language (`naming-shell`, `-python`, `-js-ts`, `-go`; the same for `error-handling` and `testing`; `logging-python` and `logging-js-ts`), each with its own `paths:`. Reading a Python file loads 6.2 KB of these rules instead of 10.1 KB, no longer the shell, Go and JavaScript sections. No instruction was changed or reworded. `rules/` goes from 14 to 28 files; the Codex flat file grows by 1 KB (titles and notes of the new files); run `ai-rules update` to refresh the generated Antigravity and Codex files
+- `naming`, `error-handling`, `testing` and `logging` are split by language (spec `docs/specs/0004-language-split.md`): each keeps a common file (`rules/naming.md`, …) and gains one file per language (`naming-shell`, `-python`, `-js-ts`, `-go`; the same for `error-handling` and `testing`; `logging-python` and `logging-js-ts`), each with its own `paths:`. Reading a Python file loads 6.2 KB of these rules instead of 10.1 KB, no longer the shell, Go and JavaScript sections. No instruction was changed or reworded. `rules/` goes from 14 to 36 files with the PHP and Rust additions; run `ai-rules update` to refresh the generated Antigravity and Codex files
 - `ai-rules finish` updates the title and body of a pull request that is already open: after a fix commit on the same branch, the pull request used to keep the first title and body. The pull request step is now done when the pull request is merged, or open with the title (first line of `.private/COMMIT_MESSAGE`) and body (`.private/PR_BODY.md`) of the files; otherwise it runs `gh pr edit`. The files always win, so a title or body edited by hand on GitHub is overwritten; the summary and `--dry-run` say `will get the new title and body`. Spec 0002, F3 and F4 step 3
 
 ### Fixed

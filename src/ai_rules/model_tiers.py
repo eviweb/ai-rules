@@ -15,7 +15,7 @@ from pathlib import Path
 
 STALE_AFTER_DAYS = 90
 
-_CHECKED_LINE = re.compile(r"^checked:\s*(\S+)\s*$", re.MULTILINE)
+_CHECKED_LINE = re.compile(r"^checked:\s*(\d{4}-\d{2}-\d{2})\s*$", re.MULTILINE)
 
 
 def model_tiers_path() -> Path:
@@ -29,7 +29,12 @@ def model_tiers_status(path: Path, today: date) -> tuple[bool, str]:
     if not path.is_file():
         return False, "missing (optional): see ai-rules-writing-plans for the template"
 
-    match = _CHECKED_LINE.search(path.read_text())
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return False, f"unreadable: {exc}"
+
+    match = _CHECKED_LINE.search(text)
     try:
         checked = date.fromisoformat(match.group(1)) if match else None
     except ValueError:
@@ -37,6 +42,8 @@ def model_tiers_status(path: Path, today: date) -> tuple[bool, str]:
     if checked is None:
         return False, "no valid 'checked: YYYY-MM-DD' line"
 
+    if checked > today:
+        return False, f"checked date is in the future: {checked.isoformat()}"
     if (today - checked).days >= STALE_AFTER_DAYS:
         return False, f"stale: checked {checked.isoformat()}, run /model and update the file"
     return True, f"checked {checked.isoformat()}"

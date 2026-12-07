@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import date
 from pathlib import Path
 
@@ -58,7 +59,18 @@ def test_missing_file_is_reported_as_optional(tmp_path: Path) -> None:
     assert message == "missing (optional): see ai-rules-writing-plans for the template"
 
 
-@pytest.mark.parametrize("checked_line", ["", "checked: yesterday", "checked: 2026-13-40"])
+@pytest.mark.parametrize(
+    "checked_line",
+    [
+        "",
+        "checked:",
+        "checked: yesterday",
+        "checked: 2026-13-40",
+        "checked: 20261126",
+        "checked: 2026-W48-4",
+        "checked: 2026-11-26 # note",
+    ],
+)
 def test_missing_or_invalid_checked_line_is_reported(tmp_path: Path, checked_line: str) -> None:
     path = _tiers_file(tmp_path, checked_line)
 
@@ -67,3 +79,36 @@ def test_missing_or_invalid_checked_line_is_reported(tmp_path: Path, checked_lin
 
 def test_stale_threshold_is_three_months() -> None:
     assert STALE_AFTER_DAYS == 90
+
+
+def test_first_checked_line_wins(tmp_path: Path) -> None:
+    path = _tiers_file(tmp_path, "checked: 2026-11-26\nchecked: 2000-01-01")
+
+    assert model_tiers_status(path, TODAY) == (True, "checked 2026-11-26")
+
+
+def test_future_checked_date_is_reported_as_an_error(tmp_path: Path) -> None:
+    path = _tiers_file(tmp_path, "checked: 2027-01-01")
+
+    assert model_tiers_status(path, TODAY) == (False, "checked date is in the future: 2027-01-01")
+
+
+def test_file_with_invalid_utf8_is_reported_without_raising(tmp_path: Path) -> None:
+    path = tmp_path / "model-tiers.md"
+    path.write_bytes(b"checked: 2026-11-26\ncaf\xe9\n")
+
+    ok, message = model_tiers_status(path, TODAY)
+
+    assert ok is False
+    assert message.startswith("unreadable: ")
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file modes")
+def test_file_without_read_permission_is_reported_without_raising(tmp_path: Path) -> None:
+    path = _tiers_file(tmp_path, "checked: 2026-11-26")
+    path.chmod(0o000)
+
+    ok, message = model_tiers_status(path, TODAY)
+
+    assert ok is False
+    assert message.startswith("unreadable: ")

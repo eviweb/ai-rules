@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -286,11 +287,26 @@ def test_render_scoped_rule_has_glob_description_and_header() -> None:
     text = (REPO_ROOT / "rules" / "shell.md").read_text()
     rendered = render_antigravity_rule("rules/shell.md", text)
     assert rendered.startswith(
-        "---\ntrigger: glob\ndescription: Shell Scripts\n"
+        '---\ntrigger: glob\ndescription: "Shell Scripts"\n'
         "globs: **/*.sh, **/*.bash, **/bin/**, **/scripts/**\n---\n"
         + provenance_header("rules/shell.md")
         + "\n\n# Shell Scripts\n"
     )
+
+
+def test_every_scoped_rule_description_is_a_quoted_string() -> None:
+    """A title such as "Naming: Python" is not valid YAML unquoted."""
+    descriptions = {}
+    for name, (source, content) in expected_rule_files(REPO_ROOT).items():
+        if source.startswith("rules/"):
+            _, frontmatter, _ = content.split("---\n", 2)
+            key, value = frontmatter.splitlines()[1].split(": ", 1)
+            assert key == "description", name
+            descriptions[name] = value
+
+    assert descriptions
+    assert [name for name, value in descriptions.items() if not value.startswith('"')] == []
+    assert all(json.loads(value) for value in descriptions.values())
 
 
 def test_render_keeps_the_body_without_source_frontmatter() -> None:

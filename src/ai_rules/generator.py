@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -118,15 +119,18 @@ def first_heading(body: str) -> str:
 def render_antigravity_rule(source: str, text: str) -> str:
     """Antigravity rule file for the repository file *source* holding *text*.
 
-    ``core/`` files are always on; ``rules/`` files are loaded on their globs.
+    ``core/`` files are always on; ``rules/`` files are loaded on their globs,
+    which the Antigravity CLI does not apply today (spec 0003, A4).
     """
     paths, body = split_frontmatter(text)
     if source.startswith("core/"):
         frontmatter = [_ALWAYS_ON_TRIGGER]
     else:
+        # Quoted: a title such as "Naming: Python" is not valid YAML otherwise,
+        # and a JSON string is a valid YAML double-quoted scalar.
         frontmatter = [
             "trigger: glob",
-            f"description: {first_heading(body)}",
+            f"description: {json.dumps(first_heading(body), ensure_ascii=False)}",
             f"globs: {antigravity_globs(paths)}",
         ]
     return "---\n" + "\n".join(frontmatter) + "\n---\n" + provenance_header(source) + "\n\n" + body

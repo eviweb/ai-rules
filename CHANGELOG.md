@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Antigravity: the description of the generated scoped rules is quoted, since a title such as `Naming: Python` is not valid YAML otherwise. **Known limit, correcting the 0.11.0 notes:** the Antigravity CLI (`agy` 1.5.22) does not apply `trigger: glob` rules, so only the five core rules are in effect there (observed 2026-12-07); the IDE was not checked. Run `ai-rules update` after upgrading
 - `ai-rules status` no longer crashes with a traceback on a `~/.config/ai-rules/model-tiers.md` that cannot be read (no permission, not UTF-8): it reports `unreadable: <reason>` and exits 0, as the module promises. The `checked:` date must now be written `YYYY-MM-DD` (`20261126` or `2026-W48-4` were accepted), and a date in the future is reported (`checked date is in the future`) instead of passing for a recent check
 - The pre-tool guard latency test no longer fails when the machine is busy: it compares the CPU time of the hook with that of a bare interpreter start measured in the same loop (budget 4.5 times), instead of wall-clock time against 50 ms, which reached 132 ms with eight busy processes. A second test checks that a hook burning CPU exceeds the budget; a smaller drift is not reliably detected. README and spec 0001 now say about 30 ms of CPU per command instead of 20 ms
 

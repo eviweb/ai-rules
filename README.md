@@ -330,12 +330,15 @@ conversation. Globs are matched against the path relative to the workspace.
 - Files seen only through shell commands (`cat`, `sed`) load nothing.
 - Whether a rule injected before a conversation compaction survives it is not
   known.
-- The hook is checked in the CLI only; the Antigravity app and IDE are not.
+- The hook is checked in the CLI and the Antigravity app. In Zed, the
+  Antigravity agent names its file tools differently (`view_file`), so no
+  scoped rule is loaded there.
 - It needs `python3` (standard library only). If it fails, Antigravity logs it
   (`~/.gemini/antigravity-cli/cli.log`) and goes on with the core rules.
 - `ai-rules status antigravity` shows its link, registration and `python3`.
-  Turn it off with `"enabled": false` in its entry of `hooks.json` (an
-  `ai-rules update` removes that key).
+- Turn it off with `"enabled": false` in its entry of `hooks.json`. `update`
+  keeps that key, `status` reports the hook as disabled and `remove` takes the
+  whole entry out. The other keys of the entry are rewritten by `update`.
 - Its per-conversation state is in `$XDG_STATE_HOME/ai-rules/antigravity/`,
   deleted after 30 days.
 

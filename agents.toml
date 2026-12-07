@@ -113,11 +113,13 @@ rule_files       = { output = "agents/antigravity/rules", target = "config/rules
   source = "hooks/antigravity-scoped-rules.py"
   target = "config/hooks/ai-rules-scoped-rules.py"
 
-  # hooks.json holds one entry per named hook: only ours is written.
+  # hooks.json holds one entry per named hook: only ours is written, and
+  # "enabled" in it stays the user's, to switch the hook off.
   [[agents.antigravity.settings_merge]]
   file   = "config/hooks.json"
   source = "agents/antigravity/hooks.json"
   owned  = ["ai-rules-scoped-rules"]
+  user_keys = ["enabled"]
 
   [[agents.antigravity.skill_dirs]]
   source = "skills"

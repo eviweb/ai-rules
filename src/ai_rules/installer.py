@@ -581,9 +581,12 @@ def _scoped_rules_registration(agent: Agent) -> str:
         hooks = {}
     except (OSError, ValueError):
         return "parse error"
-    if isinstance(hooks, dict) and SCOPED_RULES_HOOK_NAME in hooks:
-        return "ok"
-    return "not registered in hooks.json (run ai-rules update)"
+    if not isinstance(hooks, dict) or SCOPED_RULES_HOOK_NAME not in hooks:
+        return "not registered in hooks.json (run ai-rules update)"
+    entry = hooks[SCOPED_RULES_HOOK_NAME]
+    if isinstance(entry, dict) and entry.get("enabled") is False:
+        return 'disabled ("enabled": false in hooks.json)'
+    return "ok"
 
 
 def status_scoped_rules_hook(repo_root: Path, agent: Agent) -> list[tuple[str, str]]:

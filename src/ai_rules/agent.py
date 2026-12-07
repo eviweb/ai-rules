@@ -26,11 +26,14 @@ class SettingsMerge:
 
     *source* is the fragment in the repository; *owned* lists the dotted key
     paths ai-rules is allowed to write (every other key belongs to the agent).
+    *user_keys* are keys inside an owned object that stay the user's: ai-rules
+    keeps them on update and they do not stop it from removing the object.
     """
 
     file: str
     source: str
     owned: list[str]
+    user_keys: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -98,7 +101,12 @@ def load_agents(config_path: Path) -> dict[str, Agent]:
             for p in agent_data.get("config_patches", [])
         ]
         settings_merges = [
-            SettingsMerge(file=m["file"], source=m["source"], owned=list(m["owned"]))
+            SettingsMerge(
+                file=m["file"],
+                source=m["source"],
+                owned=list(m["owned"]),
+                user_keys=list(m.get("user_keys", [])),
+            )
             for m in agent_data.get("settings_merge", [])
         ]
         skill_dirs = [

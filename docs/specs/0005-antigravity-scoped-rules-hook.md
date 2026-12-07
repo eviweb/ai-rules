@@ -42,6 +42,7 @@ Installation
 - **I2** `ai-rules remove antigravity` shall remove the `ai-rules-scoped-rules` entry and the script link, and leave every other entry; it shall delete `hooks.json` only when ai-rules created it and nothing else is left in it.
 - **I3** The `antigravity` agent shall link only the `always_on` rule files into `~/.gemini/config/rules/`. `install` and `update` shall remove the links in that directory that point to a generated scoped rule; other entries shall be left alone.
 - **I4** `ai-rules status antigravity` shall show the state of the hook: script link, registration in `hooks.json`, and whether `python3` is on the `PATH`.
+- **I5** (added 2026-12-07) The `enabled` key of the `ai-rules-scoped-rules` entry is the user's: `install` and `update` shall keep it, `remove` shall remove the entry whatever its value, and `status` shall report `enabled: false` as disabled.
 
 Documentation
 
@@ -117,7 +118,7 @@ Manual check, once, recorded in `docs/agents-capabilities.md`: one `agy -p` call
 
 ## Non-goals
 
-- Support in the Antigravity app (data in `~/.gemini/antigravity`) and the IDE: not promised. Its glob rules do not load either (Sources), so I3 takes nothing from it; whether it runs the hook is checked during the live check.
+- Support in the Antigravity app (data in `~/.gemini/antigravity`), the IDE and other clients: not promised. The app's glob rules do not load either (Sources), so I3 takes nothing from it; it runs the hook (checked 2026-12-07). Zed's Antigravity agent uses other file tool names and gets no scoped rule (`docs/agents-capabilities.md`).
 - Rule re-injection after a conversation compaction: whether an injected `systemMessage` survives `agy conversations compact` is not known; recorded as a known limit.
 - Paths seen in shell commands (`cat`, `sed -i`) or other tools (`grep_search`, `list_directory`).
 - A plugin packaging (see Approaches), and the pre-tool guard for Antigravity.

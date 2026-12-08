@@ -1,6 +1,6 @@
 ---
 name: ai-rules-executing-plans
-description: "Use when the user has approved a plan and asked to execute it: work the tasks in order under TDD, record progress and rulings in the plan, stop at each commit point with a commit message, propose a handoff note when the session grows heavy, review the whole branch at the end."
+description: "Use when the user has approved a plan and asked to execute it: work the tasks in order under TDD, record progress and rulings in the plan, stop at each commit point with a commit message, report whether a handoff note is due, review the whole branch at the end."
 metadata:
   derived-from: "superpowers/executing-plans @ 22f0b46"
   license-of-origin: MIT
@@ -42,7 +42,7 @@ Between commit points, do not stop to ask "should I continue?". Stop only for:
 
 ## Handoff
 
-When the session grows heavy (long outputs, many tasks behind, a compaction close) or the topic changes, propose a handoff note in `.private/HANDOFF.md`: branch and last commit, tasks done and remaining, rulings, open points, next action, and a **Resume** section with the prompt to paste after `/clear`, the commands that check the state (`git status`, `git log -3`, the test command) and the files to reread (the plan, the spec). Write it when the user agrees.
+`core/principles.md` says when to write the `Handoff:` line. A plan's note, in `.private/HANDOFF.md`, holds: branch and last commit, tasks done and remaining, rulings, open points, next action, and a **Resume** section with the prompt to paste after `/clear`, the commands that check the state (`git status`, `git log -3`, the test command) and the files to reread (the plan, the spec).
 
 ## Final review
 

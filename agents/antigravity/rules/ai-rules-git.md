@@ -37,10 +37,6 @@ Use `gh pr merge --merge`:
 - Commit messages survive as-is: clean the branch before pushing (`git rebase -i`, only while not shared), no `wip` / `fix typo` commits.
 - Do not enable "require linear history" (incompatible); "require signed commits" is compatible.
 
-## Deleting merged branches
-
-Run `git branch -d <branch>`; it works because merge commits keep the SHAs reachable. If it fails, the PR was merged another way: confirm with `gh pr view <number> --json state -q .state`, then use `-D`.
-
 ## Merge conflicts
 
 - Analyze both sides before resolving; never blindly apply `--ours` or `--theirs`.

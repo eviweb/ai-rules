@@ -39,6 +39,9 @@ Any action that is hard or impossible to undo (file deletion, branch deletion, `
 
 ## Explicit naming
 Names for functions, methods, classes, variables, and files must be as explicit as possible. Prefer clarity over brevity: a longer name that describes intent precisely is always better than a short name that requires context to understand.
+
+## Handoff
+After a compaction, with each commit message from a session's second one on, and on a topic change, write one line, prefix untranslated: `Handoff: <proposed or not needed, and why>`. Write `.private/HANDOFF.md` once the user agrees.
 # Security
 
 - Never hardcode credentials, tokens, API keys, or passwords in source files
@@ -132,10 +135,6 @@ Use `gh pr merge --merge`:
 - History is non-linear: `git log --first-parent main` gives the per-PR view.
 - Commit messages survive as-is: clean the branch before pushing (`git rebase -i`, only while not shared), no `wip` / `fix typo` commits.
 - Do not enable "require linear history" (incompatible); "require signed commits" is compatible.
-
-## Deleting merged branches
-
-Run `git branch -d <branch>`; it works because merge commits keep the SHAs reachable. If it fails, the PR was merged another way: confirm with `gh pr view <number> --json state -q .state`, then use `-D`.
 
 ## Merge conflicts
 

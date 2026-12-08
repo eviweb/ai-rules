@@ -47,7 +47,7 @@ def test_report_counts_occasions_per_behaviour_and_agent_with_missed_examples() 
 
     assert "# Agent behaviour audit since 2026-11-26" in report
     assert "| Refactor step reported | claude | 1 | 0 | 0 % |" in report
-    assert "| Handoff proposed | - | 0 | 0 | - |" in report
+    assert "| Handoff reported | - | 0 | 0 | - |" in report
     assert "after: “ajoute l'option”" in report
 
 

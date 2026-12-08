@@ -167,7 +167,9 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
   - Refactor step of TDD: not announced, and when done inside the implementation pass it cannot be told apart afterwards. Both Codex and Claude Code, asked, said they do not hold it on every cycle (self-reports)
   - Handoff proposal (Codex): none found by keyword search in its sessions since 2026-11-26. Lead, not proven: the instruction lives only in `ai-rules-executing-plans`, with a vague trigger
   - Model and effort signal (Codex): none found, although `writing-plans` and `executing-plans` were read. Lead, not proven: the Codex lines of the personal `model-tiers.md` are not filled
-- [ ] 1. Extend the transcript audit to the three behaviours, per agent, and record a first reference. It must also read Codex prompts, counted as 0 in some projects today. Design point: what makes a Refactor step observable (a report line per cycle, or an edit between two green runs)
+- [x] 1. Transcript audit in `evals/` (`python3 -m evals.audit`): the three behaviours plus the informal address in French, the former skill-order signals, and the loaded skills and scoped rules. First reference taken on 2026-12-08 (private report). Known limit: keyword detection over-counts "followed" for Refactor, handoff and model tier, most of all in sessions whose subject is these rules
+- [ ] Audit: read Antigravity transcripts
+- [ ] Audit: make the Refactor report exact once step 2 defines its form (for example a `Refactor: …` line per cycle)
 - [ ] 2. Fix the instructions, one behaviour at a time
 - [ ] 3. One targeted eval per behaviour, run several times before and after its fix
 - [ ] Still to decide: the 1.0.0 behaviour criterion that replaces "zero violations on the 3 reference tasks", the regression thresholds, and whether pressure scenarios per skill stay in scope

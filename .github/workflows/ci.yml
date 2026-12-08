@@ -59,7 +59,7 @@ jobs:
         run: uv sync --extra dev
 
       - name: Run ruff
-        run: uv run ruff check src/ tests/
+        run: uv run ruff check src/ tests/ evals/
 
   test:
     name: Test (Python ${{ matrix.python-version }})

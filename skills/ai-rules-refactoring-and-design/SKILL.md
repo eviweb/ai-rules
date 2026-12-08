@@ -27,7 +27,7 @@ When two arbiters conflict, the lower number wins.
 1. Scan the code this cycle writes or modifies with the table below.
 2. Pick one smell, apply the smallest technique, run the tests, repeat. Stop when the scan is clean or what remains is outside this scope.
 3. No test around the code you want to change? Write a characterization test that pins today's behavior first ([legacy techniques](references/refactorings.md)).
-4. Report what changed and why, or say "nothing to refactor" and why.
+4. Report it on one line: `Refactor: <what changed after green>` or `Refactor: none, <reason>`.
 
 | Signal | Technique |
 |--------|-----------|

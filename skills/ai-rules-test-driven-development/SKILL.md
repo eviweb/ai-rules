@@ -21,7 +21,7 @@ Write the test first and watch it fail. A test you never saw fail proves nothing
 2. **Verify red.** Run it. It must fail, with the message you expected, because the behavior is missing, not because of a typo or a broken setup. If it passes, it tests something that already exists: fix the test. If it errors, fix the error and run again.
 3. **Green.** Write the simplest code that passes. No extra options, no neighbouring clean-up, nothing the test does not ask for (YAGNI).
 4. **Verify green.** Run the whole suite, not only the new test. Everything passes and the output is clean. If the new test fails, fix the code, not the test. Any failure in the run, even an older one, is reported by name.
-5. **Refactor.** Only on green, and not optional. Review the diff you just made: duplication, names, long or nested functions, a design that fought the test. Keep the tests green after each small step and add no behavior. If nothing needs changing, say "nothing to refactor" and give the reason. The scope is the code of this cycle and its immediate surroundings. If you see a deeper problem (a structure that makes every change hard), say so explicitly with the evidence and propose the refactoring, as described in `ai-rules-refactoring-and-design`; do not do it in passing.
+5. **Refactor.** Only on green, and not optional. Review the diff you just made: duplication, names, long or nested functions, a design that fought the test. Keep the tests green after each small step and add no behavior. After each green, before the next test, write one line to the user: `Refactor: <what changed after green>` or `Refactor: none, <reason>`. Keep the `Refactor:` prefix as is, whatever the conversation language. The scope is the code of this cycle and its immediate surroundings. If you see a deeper problem (a structure that makes every change hard), say so explicitly with the evidence and propose the refactoring, as described in `ai-rules-refactoring-and-design`; do not do it in passing.
 6. **Repeat** with the next failing test.
 
 ## A good test
@@ -53,7 +53,7 @@ Code before a test. A test that passes immediately. No idea why the test failed.
 - Each new function or behavior has a test, seen failing for the right reason.
 - Each test is minimal and uses real code where possible.
 - The full suite passes with clean output; edge cases and error paths are covered.
-- The refactor step was done, or "nothing to refactor" was stated.
+- Each cycle has its `Refactor:` line.
 
 If a box cannot be ticked, the cycle was skipped: go back.
 

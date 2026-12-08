@@ -3,6 +3,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -192,9 +194,27 @@ def test_tdd_rule_makes_the_refactor_step_explicit_and_points_to_the_skill():
     tdd_rule = (REPO_ROOT / "rules" / "tdd.md").read_text()
 
     assert "TDD is mandatory" in tdd_rule
-    assert "Refactor" in tdd_rule and "nothing to refactor" in tdd_rule
     assert "ai-rules-test-driven-development" in tdd_rule
     assert "ai-rules-refactoring-and-design" in tdd_rule
+
+
+@pytest.mark.parametrize("path", [
+    "rules/tdd.md",
+    "skills/ai-rules-test-driven-development/SKILL.md",
+    "skills/ai-rules-refactoring-and-design/SKILL.md",
+])
+def test_refactor_step_is_reported_with_one_fixed_line(path: str):
+    text = (REPO_ROOT / path).read_text()
+
+    assert "`Refactor: <what changed after green>`" in text
+    assert "`Refactor: none, <reason>`" in text
+    assert "nothing to refactor" not in text
+
+
+def test_core_asks_for_the_refactor_lines_when_a_commit_is_proposed():
+    commits = (REPO_ROOT / "core" / "commits.md").read_text()
+
+    assert "list each `Refactor:` line" in commits
 
 
 def test_tdd_rule_limits_the_mandate_to_code_with_testable_behavior():

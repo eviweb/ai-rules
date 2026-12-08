@@ -330,9 +330,10 @@ conversation. Globs are matched against the path relative to the workspace.
 - Files seen only through shell commands (`cat`, `sed`) load nothing.
 - Whether a rule injected before a conversation compaction survives it is not
   known.
-- The hook is checked in the CLI and the Antigravity app. In Zed, the
-  Antigravity agent names its file tools differently (`view_file`), so no
-  scoped rule is loaded there.
+- The hook works in the CLI and the Antigravity app. It cannot work in Zed:
+  Zed's Antigravity agent ignores the messages a hook injects and does not tell
+  it which file was touched. Only the core rules apply there, and its log
+  reports the hook as failed.
 - It needs `python3` (standard library only). If it fails, Antigravity logs it
   (`~/.gemini/antigravity-cli/cli.log`) and goes on with the core rules.
 - `ai-rules status antigravity` shows its link, registration and `python3`.

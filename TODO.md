@@ -173,7 +173,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [ ] 2. Fix the instructions, one behaviour at a time
   - [x] Refactor step: a fixed `Refactor:` line after each green, asked again when a commit is proposed
   - [x] Handoff proposal: instruction moved to `core/principles.md` with observable moments and a fixed `Handoff:` line; audit made exact on that line (not comparable with the first reference)
-  - [ ] Model and effort signal
+  - [x] Model and effort signal: a fixed `Model:` line before each task and in the plan summary, both plan skills reading the mapping themselves; audit made exact on that line (not comparable with the first reference)
   - [ ] Informal address: a French imperative without a pronoun was answered with "votre"
 - [ ] 3. One targeted eval per behaviour, run several times before and after its fix
 - [ ] Still to decide: the 1.0.0 behaviour criterion that replaces "zero violations on the 3 reference tasks", the regression thresholds, and whether pressure scenarios per skill stay in scope

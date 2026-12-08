@@ -53,14 +53,6 @@ def turns(events: list[Event]) -> list[Turn]:
     return result
 
 
-def with_volunteered(events: list[Event], mention: re.Pattern) -> Iterator[tuple[Event, str, bool]]:
-    """(event, its prompt, whether it mentions the topic although the prompt did not)."""
-    for turn in turns(events):
-        asked = mention.search(turn.prompt)
-        for event in turn.events:
-            yield event, turn.prompt, not asked and bool(mention.search(event.detail))
-
-
 def after_skill(events: list[Event], skills: set[str], needs_it: Callable[[Event], bool]) -> Iterator[Observation]:
     """One observation per event that needs a skill: followed when one was invoked before."""
     invoked = False

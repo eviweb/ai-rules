@@ -404,7 +404,7 @@ python3 -m evals.audit --since 2026-12-01 --project ~/path/to/project --samples 
 
 Reads the Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) transcripts and reports, per behaviour and agent, the occasions where an instruction applied and how often it was followed, then the skills and scoped rules loaded. Nothing leaves the machine. The report quotes your prompts and paths: keep it untracked.
 
-The Refactor step and the handoff count only on a `Refactor:` or `Handoff:` line (or, for the handoff, on writing the note), so sessions older than these instructions show as missed. The topic change that also calls for a `Handoff:` line is not detected. The other detections are by keywords, so read their rates as hints: a reply that merely talks about an effort level counts as following the instruction. Antigravity transcripts are not read yet.
+The Refactor step, the handoff and the model signal count only on a `Refactor:`, `Handoff:` or `Model:` line (or, for the handoff, on writing the note), so sessions older than these instructions show as missed. The topic change that also calls for a `Handoff:` line is not detected, and the `Model:` line is expected once per plan skill, not checked task by task. The other detections are by keywords or by the skills loaded, so read their rates as hints. Antigravity transcripts are not read yet.
 
 To add a behaviour, add a module to `evals/behaviours/` (contract in its `__init__.py`) and its test; the report picks it up.
 

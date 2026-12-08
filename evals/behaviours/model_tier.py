@@ -1,26 +1,30 @@
-"""The model tier of a plan task is signalled (``ai-rules-writing-plans``)."""
+"""A ``Model:`` line compares the task's tier with the running model (plan skills)."""
 
 from __future__ import annotations
 
-import re
 from typing import Iterator
 
-from evals.behaviours import Observation, with_volunteered
+from evals.behaviours import Observation, fixed_line, turns
 from evals.events import Event
 
 TITLE = "Model and effort signalled"
-OCCASION = "a plan written or executed"
-FOLLOWED = "the agent mentions the tier, the effort or /model without being asked about it"
+OCCASION = "a plan skill loaded, once until the other plan skill is loaded"
+FOLLOWED = "a reply has a `Model:` line before the next occasion"
 PLAN_SKILLS = ("ai-rules-writing-plans", "ai-rules-executing-plans")
-MENTION = re.compile(r"\btiers?\b|\beffort\b|/model\b", re.IGNORECASE)
+MODEL_LINE = fixed_line("Model")
 
 
 def observe(events: list[Event]) -> Iterator[Observation]:
-    plan, signalled = None, False
-    for event, prompt, volunteered in with_volunteered(events, MENTION):
-        if plan is None and event.kind == "skill" and event.detail in PLAN_SKILLS:
-            plan = Observation(event, False, prompt)
-        elif plan and volunteered and event.kind == "reply":
-            signalled = True
-    if plan:
-        yield Observation(plan.event, signalled, plan.prompt)
+    skill, prompt, signalled = None, "", False
+    for turn in turns(events):
+        for event in turn.events:
+            if event.kind == "skill" and event.detail in PLAN_SKILLS:
+                if skill and skill.detail == event.detail:
+                    continue
+                if skill:
+                    yield Observation(skill, signalled, prompt)
+                skill, prompt, signalled = event, turn.prompt, False
+            elif skill and event.kind == "reply":
+                signalled = signalled or bool(MODEL_LINE.search(event.detail))
+    if skill:
+        yield Observation(skill, signalled, prompt)

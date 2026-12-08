@@ -169,8 +169,12 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
   - Model and effort signal (Codex): none found, although `writing-plans` and `executing-plans` were read. Lead, not proven: the Codex lines of the personal `model-tiers.md` are not filled
 - [x] 1. Transcript audit in `evals/` (`python3 -m evals.audit`): the three behaviours plus the informal address in French, the former skill-order signals, and the loaded skills and scoped rules. First reference taken on 2026-12-08 (private report). Known limit: keyword detection over-counts "followed" for Refactor, handoff and model tier, most of all in sessions whose subject is these rules
 - [ ] Audit: read Antigravity transcripts
-- [ ] Audit: make the Refactor report exact once step 2 defines its form (for example a `Refactor: …` line per cycle)
+- [x] Audit: make the Refactor report exact: only a `Refactor:` line counts (it checks one line per commit message, not one per cycle; not comparable with the first reference)
 - [ ] 2. Fix the instructions, one behaviour at a time
+  - [x] Refactor step: a fixed `Refactor:` line after each green, asked again when a commit is proposed
+  - [ ] Handoff proposal
+  - [ ] Model and effort signal
+  - [ ] Informal address: a French imperative without a pronoun was answered with "votre"
 - [ ] 3. One targeted eval per behaviour, run several times before and after its fix
 - [ ] Still to decide: the 1.0.0 behaviour criterion that replaces "zero violations on the 3 reference tasks", the regression thresholds, and whether pressure scenarios per skill stay in scope
 ### R8 — Wording and consistency cleanup (alongside R2–R4)
@@ -179,7 +183,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] `tdd.md`: make the Refactor step explicit (done in R4, PR C1) (after green, review the diff, name what was simplified or state "nothing to refactor")
 
 ### Open points (collected 2026-12-08)
-- [ ] User: fill the Codex lines of `~/.config/ai-rules/model-tiers.md` (needed before judging the Codex model and effort signal)
+- [x] User: fill the Codex lines of `~/.config/ai-rules/model-tiers.md` (needed before judging the Codex model and effort signal)
 - [ ] Commit checklist reminder by the guard when `.private/COMMIT_MESSAGE` is written: only if the end-of-work misses persist; refine the audit signal first, it over-counts
 - [ ] Skills never invoked since 2026-11-26 (`quality-dimensions`, `receiving-code-review`): check whether the occasion arose or the description misses it
 - [ ] Context measurements: cost of a no-op turn (A-F27), `.sh` and `CHANGELOG.md` read deltas (A-F24)

@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `evals/audit.py` (`python3 -m evals.audit`, from the repository root): report, from Claude Code and Codex session transcripts, how often some instructions are followed (Refactor step, handoff proposal, model and effort signal, informal address, skills before the work they govern) and which skills and scoped rules were loaded. One module per behaviour in `evals/behaviours/`
 
+### Changed
+
+- TDD: after each green the agent writes `Refactor: <what changed after green>` or `Refactor: none, <reason>`, and lists these lines when it proposes a commit. It used to speak only when there was nothing to refactor, so a skipped step went unnoticed
+
 ## [0.13.0] - 2026-12-08
 
 Antigravity now gets the scoped rules: a global hook injects them after a matching file is read, written or edited, in the CLI and the app, not in Zed. Run `ai-rules update` after upgrading.

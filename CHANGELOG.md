@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - TDD: after each green the agent writes `Refactor: <what changed after green>` or `Refactor: none, <reason>`, and lists these lines when it proposes a commit. It used to speak only when there was nothing to refactor, so a skipped step went unnoticed
 - Handoff: the agent writes `Handoff: <proposed or not needed, and why>` after a compaction, with each commit message from the second one of a session on, and on a topic change. The instruction moved from `ai-rules-executing-plans`, which no long session had loaded in time, to the always-loaded rules
 - Model tiers: `ai-rules-executing-plans` writes `Model: <tier> = <model and effort>; running <model and effort> — <matches, or switch with /model>` before each task, and `ai-rules-writing-plans` ends its summary with this line for the first task. Both read `~/.config/ai-rules/model-tiers.md` themselves, where a line prefixed with the agent's name (`codex deep:`) wins. The agent used to speak only on a mismatch, so a skipped check went unnoticed
+- Form of address: the agent is informal (`tu`) unless the user uses the formal form; a message with no pronoun does not count as formal. The rule used to mirror the user and said nothing for such a message, and Codex answered one with `vous`
 - The branch deletion commands left the always-loaded git rules; `ai-rules-finishing-a-branch` has them
 
 ## [0.13.0] - 2026-12-08

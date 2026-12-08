@@ -290,6 +290,8 @@ Scope of 0.11.0 decided on 2026-12-01 (spec `docs/specs/0003-antigravity-agent.m
 
 **Goal:** prove that each change improves or preserves behavior at lower cost.
 
+> Revised on 2026-12-08: start from the behaviours seen not to be followed (Refactor step of TDD, handoff proposal, model and effort signal): extend the transcript audit to them, fix the instructions, then write one targeted eval per behaviour. The 3 reference tasks below are no longer the plan; the 1.0.0 behaviour criterion and the thresholds are to be decided again (tracker: `TODO.md` R7).
+
 - [ ] `evals/` (kept separate, run manually or on demand — not in the default CI job)
   - 3 reference tasks: (a) small feature in a Python CLI with tests, (b) bug hunt in a shell script, (c) config change on an infra file (HAProxy/Postfix-style, no tests)
   - Scenario pressure tests per skill (adapted from Superpowers `writing-skills`): situations where the agent is tempted to skip the procedure

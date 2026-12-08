@@ -163,11 +163,27 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - After the four: stock-taking (2026-12-03), then the Codex experiment (done 2026-12-03: Codex 0.173.0 does not cut the global file; what remains is its token cost), evals and permissions
 ### R7 — Evals and measurement (gate for 1.0.0)
 - [ ] `writing-rules-and-skills` with an optimizing-prompts procedure taken from `ai-custom/prompts/ai-engineering-expert.md` (keep the language, never invent requirements, flag ambiguity); archive `ai-custom` afterwards
-- [ ] `evals/` with 3 reference tasks, metrics per version in `docs/metrics/`, regression thresholds
+- Framing of 2026-12-08: R7 starts from three behaviours seen not to be followed, instead of the 3 generic reference tasks (`ROADMAP.md` phase 7). An audit reads real session transcripts after the fact; an eval replays a fixed scenario with a real agent and checks what it did
+  - Refactor step of TDD: not announced, and when done inside the implementation pass it cannot be told apart afterwards. Both Codex and Claude Code, asked, said they do not hold it on every cycle (self-reports)
+  - Handoff proposal (Codex): none found by keyword search in its sessions since 2026-11-26. Lead, not proven: the instruction lives only in `ai-rules-executing-plans`, with a vague trigger
+  - Model and effort signal (Codex): none found, although `writing-plans` and `executing-plans` were read. Lead, not proven: the Codex lines of the personal `model-tiers.md` are not filled
+- [ ] 1. Extend the transcript audit to the three behaviours, per agent, and record a first reference. It must also read Codex prompts, counted as 0 in some projects today. Design point: what makes a Refactor step observable (a report line per cycle, or an edit between two green runs)
+- [ ] 2. Fix the instructions, one behaviour at a time
+- [ ] 3. One targeted eval per behaviour, run several times before and after its fix
+- [ ] Still to decide: the 1.0.0 behaviour criterion that replaces "zero violations on the 3 reference tasks", the regression thresholds, and whether pressure scenarios per skill stay in scope
 ### R8 — Wording and consistency cleanup (alongside R2–R4)
 - [ ] Project instructions template (from `ai-custom/prompts/templates/project-prompt.md`) as a reference of `ai-rules-starting-a-project`; optional line on shell aliases and completion in `cli.md`
 - [ ] Agent-neutral rules, single owner per topic, docs refresh, fate of `templates/ci-triggers.md` (TDD scope clause done: `rules/tdd.md`)
 - [x] `tdd.md`: make the Refactor step explicit (done in R4, PR C1) (after green, review the diff, name what was simplified or state "nothing to refactor")
+
+### Open points (collected 2026-12-08)
+- [ ] User: fill the Codex lines of `~/.config/ai-rules/model-tiers.md` (needed before judging the Codex model and effort signal)
+- [ ] Commit checklist reminder by the guard when `.private/COMMIT_MESSAGE` is written: only if the end-of-work misses persist; refine the audit signal first, it over-counts
+- [ ] Skills never invoked since 2026-11-26 (`quality-dimensions`, `receiving-code-review`): check whether the occasion arose or the description misses it
+- [ ] Context measurements: cost of a no-op turn (A-F27), `.sh` and `CHANGELOG.md` read deltas (A-F24)
+- [ ] User decisions, not urgent: keep `logging` on every `**/*.py` read (A-F28), one format for context series (A-F29)
+- [ ] Antigravity IDE: scoped-rules hook not checked
+- [ ] Unanswered: are these rules used to write PHP; has Codex been seen ignoring a rule located late in its flat file
 
 ---
 

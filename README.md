@@ -55,7 +55,7 @@ ai-rules/
 │   ├── pre-tool-guard.py   # Claude Code PreToolUse hook on Bash (logic in src/ai_rules/guard.py)
 │   └── antigravity-scoped-rules.py  # Antigravity hook injecting the scoped rules
 ├── docs/
-│   ├── metrics/            # Context-cost measurements per version (baseline-0.6.1.md, then 0.7.0.md to 0.12.0.md)
+│   ├── metrics/            # Context-cost measurements per version (baseline-0.6.1.md, then 0.7.0.md to 0.13.0.md)
 │   ├── specs/              # Specifications (0001 pre-tool guard, 0002 finish and release, 0003 Antigravity, 0004 language split, 0005 Antigravity scoped-rules hook)
 │   ├── skills.md           # How to write a skill (format, description style, derived skills)
 │   └── sources.md          # Register of the standards and upstream projects relied on, with review dates

@@ -114,7 +114,7 @@ Manual check, once, recorded in `docs/agents-capabilities.md`: one `agy -p` call
 - **Reliability**: a broken hook never blocks the user (K7 plus Antigravity's fail-open); the failure is visible in `~/.gemini/antigravity-cli/cli.log`.
 - **Performance**: the hook runs before every model call. The CPU time of an injecting call at the 95th percentile stays within 6 times the median of a bare interpreter start (`python3 -I -S -c pass`) measured in the same loop, as in spec 0001, checked by a test. Observed on 2026-12-07: 3.2 to 3.9 on Python 3.11, 3.6 to 4.9 on 3.12 (about 30 to 75 ms); a loop of a million iterations gives 13 to 18. The pre-tool guard's 4.5 was too tight for a hook that reads every rule and writes its state.
 - **Safety of the user's files**: only the `ai-rules-scoped-rules` entry, the script link and links pointing into the repository are written or removed (I1 to I3).
-- **Context cost**: a rule is sent once per conversation; with the 0.12 rules, a Python file costs about 5 KB and a shell file about 8.6 KB (measured in the probe).
+- **Context cost**: a rule is sent once per conversation; with the 0.12 rules, a Python file costs about 6.8 KB and a shell script under `scripts/` about 7.9 KB (`docs/metrics/0.13.0.md`).
 
 ## Non-goals
 

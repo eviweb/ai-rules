@@ -20,7 +20,7 @@ The plan did the thinking. Execute it task by task, prove each step with a test 
 ## Each task
 
 1. **Re-read the task** in the plan, even if you remember it: memory keeps a summary, the plan keeps the exact values.
-2. **Check the tier**: if the running model or effort does not match it, say it in one line (`ai-rules-writing-plans`), then continue unless the user stops you.
+2. **Check the tier**: read `~/.config/ai-rules/model-tiers.md` (a line prefixed with your agent's name, such as `codex deep:`, wins) and write one line, even when it matches, prefix untranslated: `Model: <tier> = <model and effort, or no mapping>; running <model and effort, or unknown> — <matches, or switch with /model>`. Never guess what you are running and never switch models on your own. Then continue unless the user stops you.
 3. **Work the steps in order.** Every step that runs a command has an expected result: run it, read the output, compare.
    - Matches: next step.
    - The code is wrong: `ai-rules-systematic-debugging`; never patch the symptom to match the expectation.

@@ -110,3 +110,28 @@ def test_executing_plans_ends_with_a_whole_branch_review() -> None:
     assert "## Final review" in text
     assert "`ai-rules-reviewing-changes`" in text
     assert "self-review" in text
+
+
+def test_executing_plans_writes_a_model_line_for_each_task_from_the_mapping() -> None:
+    step = next(line for line in _skill("ai-rules-executing-plans").splitlines() if "**Check the tier**" in line)
+
+    assert "`~/.config/ai-rules/model-tiers.md`" in step
+    assert "`codex deep:`" in step
+    assert "`Model: <tier> = <model and effort, or no mapping>; running <model and effort, or unknown>" in step
+    assert "prefix untranslated" in step
+    assert "even when it matches" in step
+
+
+def test_writing_plans_reads_the_mapping_before_the_first_task() -> None:
+    text = _skill("ai-rules-writing-plans")
+    preparation = text[text.index("## Before the first task"):text.index("## Tasks")]
+
+    assert "`~/.config/ai-rules/model-tiers.md`" in preparation
+
+
+def test_writing_plans_summary_carries_the_model_line() -> None:
+    text = _skill("ai-rules-writing-plans")
+    handover = text[text.index("## Self-review"):]
+
+    assert "`Model:` line" in handover
+    assert "first task" in handover

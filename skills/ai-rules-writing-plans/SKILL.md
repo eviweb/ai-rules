@@ -14,6 +14,7 @@ A plan holds the decisions an implementer cannot make alone: which files, which 
 1. **Inspect the repository**: layout, conventions, test command, CI, `TODO.md`, the files the change touches and their tests. Follow the existing patterns; a split of a file that has grown unwieldy may be a task, a wider restructuring is proposed separately (`core/principles.md`).
 2. **Check the scope**: if the spec covers independent subsystems, propose one plan each, each producing working, tested software on its own.
 3. **Map the files**: which files are created or modified and what each is responsible for. Files that change together live together; split by responsibility, not by technical layer.
+4. **Read the model mapping**, `~/.config/ai-rules/model-tiers.md`, if it exists: a line prefixed with your agent's name, such as `codex deep:`, wins (see *Model tiers*).
 
 ## Tasks
 
@@ -61,7 +62,7 @@ deep: <model>, effort <…>
 checked: YYYY-MM-DD
 ```
 
-with where to find the values: the agent's `/model` command (the models and efforts the user's plan allows) and the vendor's public models page. Do not look them up yourself. `ai-rules status` reports a missing or stale file without any token cost. When the running model or effort does not match the tier of the next task, say it in one line; never switch models on your own.
+with where to find the values: the agent's `/model` command (the models and efforts the user's plan allows) and the vendor's public models page. Do not look them up yourself. `ai-rules status` reports a missing or stale file without any token cost. The user switches; never switch models on your own.
 
 ## Self-review
 
@@ -73,4 +74,4 @@ Before showing the plan, check it against the spec:
 4. **Review focus**: filled, or stated empty after checking.
 5. **Proportion**: if code blocks are most of the plan, replace bodies with signatures and test names.
 
-Fix what you find, then give the user the plan path and a summary (tasks, tiers, commit points), and ask them to review it. Execution starts only after their go, with `ai-rules-executing-plans`.
+Fix what you find, then give the user the plan path and a summary (tasks, tiers, commit points) ending with the `Model:` line for the first task, prefix untranslated: `Model: <tier> = <model and effort, or no mapping>; running <model and effort, or unknown> — <matches, or switch with /model>`. Never guess what you are running. Ask them to review the plan. Execution starts only after their go, with `ai-rules-executing-plans`.

@@ -30,4 +30,5 @@ packages = ["src/ai_rules"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "--cov=src --cov-fail-under=80"

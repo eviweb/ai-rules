@@ -174,7 +174,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
   - [x] Refactor step: a fixed `Refactor:` line after each green, asked again when a commit is proposed
   - [x] Handoff proposal: instruction moved to `core/principles.md` with observable moments and a fixed `Handoff:` line; audit made exact on that line (not comparable with the first reference)
   - [x] Model and effort signal: a fixed `Model:` line before each task and in the plan summary, both plan skills reading the mapping themselves; audit made exact on that line (not comparable with the first reference)
-  - [ ] Informal address: a French imperative without a pronoun was answered with "votre"
+  - [x] Informal address: informal by default, a message with no pronoun is not formal. Only one of the three Codex misses happened under the former rule (added 2026-12-01), so measure the effect with `--since` the day of this fix
 - [ ] 3. One targeted eval per behaviour, run several times before and after its fix
 - [ ] Still to decide: the 1.0.0 behaviour criterion that replaces "zero violations on the 3 reference tasks", the regression thresholds, and whether pressure scenarios per skill stay in scope
 ### R8 — Wording and consistency cleanup (alongside R2–R4)

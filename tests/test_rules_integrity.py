@@ -26,7 +26,8 @@ def test_language_rule_follows_the_user_language_in_conversation():
 def test_language_rule_follows_the_user_form_of_address():
     content = (REPO_ROOT / "core" / "language.md").read_text()
 
-    assert "Address the user the way they address you" in content
+    assert "Address them informally (`tu`, not `vous`) unless they themselves use the formal form" in content
+    assert "A message with no pronoun is not formal" in content
 
 
 def test_starting_a_project_asks_the_artifact_language():

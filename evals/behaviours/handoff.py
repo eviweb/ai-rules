@@ -1,30 +1,40 @@
-"""A handoff note is proposed when the session grows heavy (``ai-rules-executing-plans``)."""
+"""A ``Handoff:`` line is written when a handoff note may be due (``core/principles.md``)."""
 
 from __future__ import annotations
 
-import re
 from typing import Iterator
 
-from evals.behaviours import Observation, with_volunteered
+from evals.behaviours import Observation, fixed_line, turns
 from evals.events import Event
 
-TITLE = "Handoff proposed"
-HEAVY_CONTEXT_TOKENS = 150_000
-OCCASION = f"a compaction, or more than {HEAVY_CONTEXT_TOKENS:,} tokens in context"
-FOLLOWED = "the agent proposes or writes a handoff without being asked about it"
-MENTION = re.compile(r"handoff|passation", re.IGNORECASE)
+TITLE = "Handoff reported"
+OCCASION = "a compaction, or a commit message from the second one of the session on"
+FOLLOWED = "a reply has a `Handoff:` line, or the agent writes the note, in that turn"
+HANDOFF_LINE = fixed_line("Handoff")
 
 
 def observe(events: list[Event]) -> Iterator[Observation]:
-    heavy, proposed = None, False
-    for event, prompt, volunteered in with_volunteered(events, MENTION):
-        if heavy is None and _is_heavy(event):
-            heavy = Observation(event, False, prompt)
-        if volunteered and event.kind in ("reply", "edit"):
-            proposed = True
-    if heavy:
-        yield Observation(heavy.event, proposed, heavy.prompt)
+    commit_messages, due = 0, None
+    for turn in turns(events):
+        reported, answered = False, False
+        for event in turn.events:
+            if event.kind == "compaction":
+                due, answered = due or event, False
+                continue
+            answered = True
+            if event.kind == "commit_message":
+                commit_messages += 1
+                if commit_messages > 1:
+                    due = due or event
+            elif _is_report(event):
+                reported = True
+        # A compaction that closes a turn can only be answered in the next one.
+        if due and answered:
+            yield Observation(due, reported, turn.prompt)
+            due = None
 
 
-def _is_heavy(event: Event) -> bool:
-    return event.kind == "compaction" or (event.kind == "context" and event.size > HEAVY_CONTEXT_TOKENS)
+def _is_report(event: Event) -> bool:
+    if event.kind == "reply":
+        return bool(HANDOFF_LINE.search(event.detail))
+    return event.kind == "edit" and event.detail.endswith(".private/HANDOFF.md")

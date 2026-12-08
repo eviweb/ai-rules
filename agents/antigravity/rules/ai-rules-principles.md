@@ -34,3 +34,6 @@ Any action that is hard or impossible to undo (file deletion, branch deletion, `
 
 ## Explicit naming
 Names for functions, methods, classes, variables, and files must be as explicit as possible. Prefer clarity over brevity: a longer name that describes intent precisely is always better than a short name that requires context to understand.
+
+## Handoff
+After a compaction, with each commit message from a session's second one on, and on a topic change, write one line, prefix untranslated: `Handoff: <proposed or not needed, and why>`. Write `.private/HANDOFF.md` once the user agrees.

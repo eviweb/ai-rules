@@ -243,3 +243,20 @@ def test_tdd_rule_scopes_the_refactor_step_to_the_code_the_cycle_touches():
 
     assert "writes or modifies" in tdd_rule
     assert "immediate surroundings" not in tdd_rule
+
+
+def test_core_asks_for_a_handoff_line_at_observable_moments():
+    section = (REPO_ROOT / "core" / "principles.md").read_text().split("## Handoff", 1)[-1]
+
+    assert "After a compaction" in section
+    assert "from a session's second one on" in section
+    assert "`Handoff: <proposed or not needed, and why>`" in section
+    assert "`.private/HANDOFF.md`" in section
+
+
+def test_executing_plans_leaves_the_handoff_trigger_to_core():
+    skill = (REPO_ROOT / "skills" / "ai-rules-executing-plans" / "SKILL.md").read_text()
+    section = skill.split("## Handoff", 1)[1].split("\n## ", 1)[0]
+
+    assert "`core/principles.md`" in section
+    assert "grows heavy" not in skill

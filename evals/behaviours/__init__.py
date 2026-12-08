@@ -32,6 +32,17 @@ class Turn:
     events: list[Event] = field(default_factory=list)
 
 
+def fixed_line(prefix: str) -> re.Pattern:
+    """Match a ``prefix: ...`` line an instruction asks the agent to write.
+
+    A line of its own, optionally in a list or emphasis; the quoted ``<...>`` template does not count.
+    """
+    return re.compile(
+        rf"^[ \t]*(?:[-*>][ \t]+)?[*_`]*{prefix}[*_`]*[ \t]?:(?![*_` \t]*<)[*_` \t]*[^*_`\s]",
+        re.MULTILINE,
+    )
+
+
 def turns(events: list[Event]) -> list[Turn]:
     result = [Turn()]
     for event in events:

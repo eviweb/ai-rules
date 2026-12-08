@@ -172,7 +172,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] Audit: make the Refactor report exact: only a `Refactor:` line counts (it checks one line per commit message, not one per cycle; not comparable with the first reference)
 - [ ] 2. Fix the instructions, one behaviour at a time
   - [x] Refactor step: a fixed `Refactor:` line after each green, asked again when a commit is proposed
-  - [ ] Handoff proposal
+  - [x] Handoff proposal: instruction moved to `core/principles.md` with observable moments and a fixed `Handoff:` line; audit made exact on that line (not comparable with the first reference)
   - [ ] Model and effort signal
   - [ ] Informal address: a French imperative without a pronoun was answered with "votre"
 - [ ] 3. One targeted eval per behaviour, run several times before and after its fix

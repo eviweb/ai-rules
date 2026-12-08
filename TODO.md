@@ -149,7 +149,7 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
 - [x] Manual check in `agy` (2026-12-07): the `always_on` rules are loaded; the CLI never applies the glob rules, and `model_decision` is not reliable (`docs/agents-capabilities.md`)
 - [x] 0.13.0: load the Antigravity scoped rules through a `PreInvocation` hook (spec 0005)
 - [x] Check the scoped-rules hook in the Antigravity app
-- [ ] Load the scoped rules in Zed's Antigravity agent: check it runs the global hooks, then add its file tools
+- [ ] Scoped rules in Zed's Antigravity agent: blocked, it ignores `injectSteps` (ACP server 1.5.2); check again after an upgrade
 - [ ] Give the Antigravity core rules a `description`: the app's customization panel shows the provenance comment instead of a title
 - [ ] After 0.11.0, once usage feedback asks for it: single `permissions.toml` source, Codex execution policy (`~/.codex/rules/ai-rules.rules`), Codex flat file reduced for its token cost (the 32 KiB limit does not apply to the global file, experiment of 2026-12-03) and the `project_doc_max_bytes` patch kept or dropped
 ### 0.12.0 — Close the gaps seen in use (decided 2026-12-03)

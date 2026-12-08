@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Antigravity scoped-rules hook (spec `docs/specs/0005-antigravity-scoped-rules-hook.md`): after the agent reads, writes or edits a file, the rules whose globs match it are injected before its next step, once per conversation. The CLI never loaded them from their globs. `ai-rules status antigravity` reports the hook; `"enabled": false` in its entry of `hooks.json` switches it off and is kept by `ai-rules update`. Checked in the CLI and the app; the Antigravity agent of Zed uses other tool names and loads no scoped rule. Run `ai-rules update` after upgrading
+- Antigravity scoped-rules hook (spec `docs/specs/0005-antigravity-scoped-rules-hook.md`): after the agent reads, writes or edits a file, the rules whose globs match it are injected before its next step, once per conversation. The CLI never loaded them from their globs. `ai-rules status antigravity` reports the hook; `"enabled": false` in its entry of `hooks.json` switches it off and is kept by `ai-rules update`. Works in the CLI and the app; the Antigravity agent of Zed does not support what the hook needs and gets the core rules only. Run `ai-rules update` after upgrading
 
 ### Changed
 

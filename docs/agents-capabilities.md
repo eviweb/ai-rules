@@ -60,8 +60,9 @@ Antigravity reads `~/.gemini`. Its documentation is embedded in the binary (`~/.
 | Observed (CLI, ai-rules hook) | After `read_file` of `src/app.py` the six matching rules are injected, after `write_file` of `scripts/build.sh` the four shell rules not yet sent; the `matcher` `read_file\|write_file\|edit_file` fires | `agy` 1.5.25 `-p`, transcript, 2026-12-07 |
 | Observed (app) | The Antigravity app (data in `~/.gemini/antigravity`) loads the `always_on` rules only: no glob rule after a `.py` file is read. Its customization panel lists the glob rules but counts only the `always_on` ones in the rules budget | the app, 2026-12-07 |
 | Observed (app, ai-rules hook) | The app (2.32.1) runs the global hooks: after `read_file` of a `.py` file the six matching rules are injected | the app, transcript, 2026-12-07 |
-| Observed (Zed) | Zed's Antigravity agent (data in `~/.gemini/antigravity-acp`) reads files with `view_file` {`AbsolutePath`} and `client_view_file` {`absolute_path`}, which the hook's `matcher` leaves out, and refuses paths outside its workspace with a pre-tool hook of its own | Zed, transcript, 2026-12-07 |
-| Not yet checked | Whether Zed's agent runs the global hooks, and the names of its write and edit tools; the Antigravity IDE | `TODO.md` |
+| Observed (Zed) | Zed's Antigravity agent (ACP server 1.5.2, data in `~/.gemini/antigravity-acp`) loads the `always_on` rules; it reads files with `view_file` and `client_view_file`, and refuses paths outside its workspace with a pre-tool hook of its own | Zed, transcript, 2026-12-07 |
+| Hooks in Zed | It reads the global `hooks.json` but runs each command without a shell (`shlex` split, `~` expanded, `$HOME` not), in the workspace; the input has no `hookEventName`, `PostToolUse` has no `toolCall`, and `injectSteps` is ignored ("not supported by the SDK yet"). A failing `PreToolUse` hook denies the tool call; failing `PreInvocation` and `PostToolUse` hooks are only logged | server log `/tmp/agy_acp_server.par.*` and `acp_server/hooks.py` in `agy_acp_server.par`, 2026-12-08 |
+| Not yet checked | The Antigravity IDE | `TODO.md` |
 
 ## How ai-rules uses these capabilities
 

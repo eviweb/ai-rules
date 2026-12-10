@@ -415,7 +415,7 @@ python3 -m evals.run address_form --agent claude --runs 5 --label after --model 
 python3 -m evals.run address_form --agent codex --runs 5 --label after
 ```
 
-Runs a fixed scenario (`evals/scenarios.py`, one per behaviour) with a real agent, headless (`claude -p`, `codex exec`), each run in a fresh `/tmp/ai-rules-eval-*` directory. It then judges the transcripts the run left with the same detection as the audit, and prints how many runs gave an occasion and how many followed the instruction. The agent really runs and spends from your plan: start with `--runs 1`, and pin `--model` and `--effort` to compare two states of the rules. The scenarios are read-only so far (`address_form`). Not part of the default CI job.
+Runs a fixed scenario (`evals/scenarios.py`, one per behaviour) with a real agent, headless (`claude -p`, `codex exec`), each run in a fresh `/tmp/ai-rules-eval-*` directory. It then judges the transcripts the run left with the same detection as the audit, and prints how many runs gave an occasion and how many followed the instruction. The agent really runs and spends from your plan: start with `--runs 1`, and pin `--model` and `--effort` to compare two states of the rules. `address_form` is read-only. `refactor` makes the agent write code and tests in its directory, then a commit message: Codex runs in the `workspace-write` sandbox, Claude Code with `acceptEdits` and only `Skill` and `Bash(python3:*)` allowed, and a run stops after 15 minutes. The directory, the global deny rules and the guard are the only limits: the allowed `python3` can run anything. Not part of the default CI job.
 
 ## OS support
 

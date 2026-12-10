@@ -22,6 +22,7 @@ from evals.events import REPLAY_DIRECTORY_PREFIX
 from evals.scenarios import SCENARIOS
 
 AGENTS = ("claude", "codex")
+TIMEOUT_SECONDS = 900
 
 EARLIEST = "2000-01-01"  # every transcript of a replay counts: the workdir already selects them
 
@@ -36,16 +37,20 @@ class Result:
     workdirs: tuple[str, ...]
 
 
-def agent_command(agent: str, prompt: str, workdir: str, model: str = "", effort: str = "") -> list[str]:
+def agent_command(agent: str, prompt: str, workdir: str, model: str = "", effort: str = "",
+                  writes: bool = False) -> list[str]:
     """The command that runs one prompt headless; ``workdir`` is where Codex is told to work."""
     if agent == "claude":
         command = ["claude", "-p", prompt]
+        if writes:
+            command += ["--permission-mode", "acceptEdits", "--allowedTools", "Skill,Bash(python3:*)"]
         if model:
             command += ["--model", model]
         if effort:
             command += ["--effort", effort]
         return command
-    command = ["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "-C", workdir]
+    sandbox = "workspace-write" if writes else "read-only"
+    command = ["codex", "exec", "--skip-git-repo-check", "--sandbox", sandbox, "-C", workdir]
     if model:
         command += ["-m", model]
     if effort:
@@ -57,12 +62,13 @@ def evaluate(scenario: str, agent: str, runs: int, run_agent: RunAgent, claude_d
              model: str = "", effort: str = "") -> Result:
     """Replay the scenario ``runs`` times, each in a fresh directory, and judge the transcripts it leaves."""
     behaviour = importlib.import_module(f"evals.behaviours.{scenario}")
+    spec = SCENARIOS[scenario]
     occasions = followed = 0
     workdirs = []
     for _ in range(runs):
         workdir = os.path.realpath(tempfile.mkdtemp(prefix=REPLAY_DIRECTORY_PREFIX))
         workdirs.append(workdir)
-        run_agent(agent_command(agent, SCENARIOS[scenario].prompt, workdir, model, effort), workdir)
+        run_agent(agent_command(agent, spec.prompt, workdir, model, effort, spec.writes), workdir)
         sessions = collect(claude_dir, codex_dir, EARLIEST, workdir)
         observations = [o for events in sessions.values() for o in behaviour.observe(events)]
         occasions += len(observations)
@@ -70,10 +76,15 @@ def evaluate(scenario: str, agent: str, runs: int, run_agent: RunAgent, claude_d
     return Result(runs, occasions, followed, tuple(workdirs))
 
 
-def run_in_subprocess(command: list[str], workdir: str) -> None:
+def run_in_subprocess(command: list[str], workdir: str, timeout: float = TIMEOUT_SECONDS) -> None:
     if not shutil.which(command[0]):
         raise RuntimeError(f"{command[0]} is required")
-    completed = subprocess.run(command, cwd=workdir, capture_output=True, text=True, check=False)
+    try:
+        # codex exec appends an open standard input to the prompt and waits for its end.
+        completed = subprocess.run(command, cwd=workdir, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                   check=False, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"{command[0]} timed out after {timeout} s") from None
     if completed.returncode:
         raise RuntimeError(f"{command[0]} exited with {completed.returncode}: {completed.stderr.strip()[-500:]}")
 

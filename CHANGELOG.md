@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `evals/audit.py` (`python3 -m evals.audit`, from the repository root): report, from Claude Code and Codex session transcripts, how often some instructions are followed (Refactor step, handoff proposal, model and effort signal, informal address, skills before the work they govern) and which skills and scoped rules were loaded. One module per behaviour in `evals/behaviours/`
 - `evals/run.py` (`python3 -m evals.run SCENARIO --agent claude|codex`): replays a fixed scenario with a real agent, headless, several times, and reports how many runs followed the instruction, judged by the audit's own detection. First scenario: `address_form` (informal address). The audit ignores the sessions of these replays
 - `evals/run.py`: scenario `refactor` (the agent writes a function test-first, then a commit message; judged on the `Refactor:` line) with the permissions to write, and a 15-minute limit per run
+- `evals/run.py`: scenario `handoff` (two prompts in one resumed session; judged on the `Handoff:` line due from the second commit message), and the scenarios ask to create `slug.py`, which Codex otherwise went looking for
 
 ### Changed
 

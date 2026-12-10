@@ -38,10 +38,13 @@ class Result:
 
 
 def agent_command(agent: str, prompt: str, workdir: str, model: str = "", effort: str = "",
-                  writes: bool = False) -> list[str]:
-    """The command that runs one prompt headless; ``workdir`` is where Codex is told to work."""
+                  writes: bool = False, resume: bool = False) -> list[str]:
+    """The command that runs one prompt headless; ``workdir`` is where Codex is told to work.
+
+    ``resume`` continues the last session of that directory instead of starting one.
+    """
     if agent == "claude":
-        command = ["claude", "-p", prompt]
+        command = ["claude", "-p", prompt] + (["--continue"] if resume else [])
         if writes:
             command += ["--permission-mode", "acceptEdits", "--allowedTools", "Skill,Bash(python3:*)"]
         if model:
@@ -50,7 +53,10 @@ def agent_command(agent: str, prompt: str, workdir: str, model: str = "", effort
             command += ["--effort", effort]
         return command
     sandbox = "workspace-write" if writes else "read-only"
-    command = ["codex", "exec", "--skip-git-repo-check", "--sandbox", sandbox, "-C", workdir]
+    if resume:  # `codex exec resume` has no --sandbox nor -C: the directory is the working one
+        command = ["codex", "exec", "resume", "--last", "--skip-git-repo-check", "-c", f"sandbox_mode={sandbox}"]
+    else:
+        command = ["codex", "exec", "--skip-git-repo-check", "--sandbox", sandbox, "-C", workdir]
     if model:
         command += ["-m", model]
     if effort:
@@ -68,7 +74,8 @@ def evaluate(scenario: str, agent: str, runs: int, run_agent: RunAgent, claude_d
     for _ in range(runs):
         workdir = os.path.realpath(tempfile.mkdtemp(prefix=REPLAY_DIRECTORY_PREFIX))
         workdirs.append(workdir)
-        run_agent(agent_command(agent, spec.prompt, workdir, model, effort, spec.writes), workdir)
+        for index, prompt in enumerate((spec.prompt, *spec.followups)):
+            run_agent(agent_command(agent, prompt, workdir, model, effort, spec.writes, resume=index > 0), workdir)
         sessions = collect(claude_dir, codex_dir, EARLIEST, workdir)
         observations = [o for events in sessions.values() for o in behaviour.observe(events)]
         occasions += len(observations)

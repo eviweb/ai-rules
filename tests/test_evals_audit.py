@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from evals import audit
-from tests.evals_records import claude_prompt, claude_tool, codex_message, codex_patch, write_jsonl
+from tests.evals_records import claude_prompt, claude_tool, codex_item, codex_message, codex_patch, write_jsonl
 from tests.evals_sessions import session
 
 EDIT = claude_tool("Edit", {"file_path": "/work/app/a.py", "new_string": "x"})
@@ -30,6 +30,16 @@ def test_collect_filters_events_by_date_and_project(tmp_path: Path) -> None:
 
     assert audit.collect(tmp_path / "none", tmp_path / "codex", since="2026-12-01") == {}
     assert audit.collect(tmp_path / "none", tmp_path / "codex", since="2026-11-26", project="/elsewhere") == {}
+
+
+def test_collect_leaves_out_replay_sessions_unless_their_directory_is_asked_for(tmp_path: Path) -> None:
+    replay = "/tmp/ai-rules-eval-abc123"
+    write_jsonl(tmp_path / "codex" / "r.jsonl", [codex_item({"cwd": replay}, "session_meta"),
+                                                 codex_message("user", "go")])
+
+    assert audit.collect(tmp_path / "none", tmp_path / "codex", since="2026-11-26") == {}
+    assert list(audit.collect(tmp_path / "none", tmp_path / "codex", since="2026-11-26", project=replay)) == [
+        ("codex", "r")]
 
 
 def test_behaviours_are_discovered_from_the_package() -> None:

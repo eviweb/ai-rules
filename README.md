@@ -65,7 +65,7 @@ ai-rules/
 ├── bin/
 │   └── ai-rules              # Development entry point
 ├── src/ai_rules/             # Python CLI package
-├── evals/                    # Audit of agent behaviour from session transcripts (see Development)
+├── evals/                    # Audit of agent behaviour from session transcripts, and replayed scenarios (see Development)
 ├── tests/                    # Test suite (pytest, 477 tests)
 ├── .github/workflows/
 │   ├── ci.yml                # CI pipeline (lint + test + coverage)
@@ -406,7 +406,16 @@ Reads the Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions`) tra
 
 The Refactor step, the handoff and the model signal count only on a `Refactor:`, `Handoff:` or `Model:` line (or, for the handoff, on writing the note), so sessions older than these instructions show as missed. The topic change that also calls for a `Handoff:` line is not detected, and the `Model:` line is expected once per plan skill, not checked task by task. The other detections are by keywords or by the skills loaded, so read their rates as hints. Antigravity transcripts are not read yet.
 
-To add a behaviour, add a module to `evals/behaviours/` (contract in its `__init__.py`) and its test; the report picks it up.
+To add a behaviour, add a module to `evals/behaviours/` (contract in its `__init__.py`) and its test; the report picks it up. The audit leaves out the sessions of replayed scenarios (below).
+
+### Replayed scenarios
+
+```bash
+python3 -m evals.run address_form --agent claude --runs 5 --label after --model claude-sonnet-5-5 --effort medium
+python3 -m evals.run address_form --agent codex --runs 5 --label after
+```
+
+Runs a fixed scenario (`evals/scenarios.py`, one per behaviour) with a real agent, headless (`claude -p`, `codex exec`), each run in a fresh `/tmp/ai-rules-eval-*` directory. It then judges the transcripts the run left with the same detection as the audit, and prints how many runs gave an occasion and how many followed the instruction. The agent really runs and spends from your plan: start with `--runs 1`, and pin `--model` and `--effort` to compare two states of the rules. The scenarios are read-only so far (`address_form`). Not part of the default CI job.
 
 ## OS support
 

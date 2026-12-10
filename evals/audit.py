@@ -21,7 +21,7 @@ from types import ModuleType
 from typing import Iterator
 
 import evals.behaviours
-from evals.events import Event
+from evals.events import REPLAY_DIRECTORY_PREFIX, Event
 from evals.transcripts import claude, codex
 
 REPOSITORY = Path(__file__).resolve().parents[1]
@@ -36,9 +36,16 @@ def collect(claude_dir: Path, codex_dir: Path, since: str, project: str = "") ->
     for reader, root in ((claude, claude_dir), (codex, codex_dir)):
         for path in _transcripts(root, since):
             for event in reader.read_events(path):
-                if event.timestamp[:10] >= since and event.project.startswith(project):
+                if _is_wanted(event, since, project):
                     sessions[(event.source, event.session)].append(event)
     return dict(sessions)
+
+
+def _is_wanted(event: Event, since: str, project: str) -> bool:
+    """Replayed scenarios are no real sessions: only a ``project`` filter can select them."""
+    if event.timestamp[:10] < since or not event.project.startswith(project):
+        return False
+    return bool(project) or REPLAY_DIRECTORY_PREFIX not in event.project
 
 
 def _transcripts(root: Path, since: str) -> Iterator[Path]:

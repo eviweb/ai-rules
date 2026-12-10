@@ -175,7 +175,12 @@ Scope validated 2026-11-24: ten skills, rewritten (not copied), `derived-from` p
   - [x] Handoff proposal: instruction moved to `core/principles.md` with observable moments and a fixed `Handoff:` line; audit made exact on that line (not comparable with the first reference)
   - [x] Model and effort signal: a fixed `Model:` line before each task and in the plan summary, both plan skills reading the mapping themselves; audit made exact on that line (not comparable with the first reference)
   - [x] Informal address: informal by default, a message with no pronoun is not formal. Only one of the three Codex misses happened under the former rule (added 2026-12-01), so measure the effect with `--since` the day of this fix
-- [ ] 3. One targeted eval per behaviour, run several times before and after its fix
+- [ ] 3. One targeted eval per behaviour, run several times before and after its fix (decided 2026-12-10: replay with a real agent headless, judged by the audit's detections; one PR per scenario)
+  - [x] Runner `evals/run.py` and scenario `address_form`; the audit ignores replay sessions. One run takes about 15-20 s
+  - [ ] Scenario `Refactor:` (fixture repo, red test, TDD, commit message proposed; Claude needs allowed tools, Codex a writable sandbox)
+  - [ ] Scenario `Handoff:` (two prompts in one session, so the runner must resume a session; the compaction branch is not replayed)
+  - [ ] Scenario `Model:` (asks for a multi-task plan; reads the real `model-tiers.md`)
+  - [ ] Batches before and after, run by the user from another terminal, N = 5, models pinned. Before = detached checkout of `3f259c0` (parent of the first R7 step 2 fix); that checkout has no `evals/run.py`, so run it from a copy of `evals/` outside the work tree
 - [ ] Still to decide: the 1.0.0 behaviour criterion that replaces "zero violations on the 3 reference tasks", the regression thresholds, and whether pressure scenarios per skill stay in scope
 ### R8 — Wording and consistency cleanup (alongside R2–R4)
 - [ ] Project instructions template (from `ai-custom/prompts/templates/project-prompt.md`) as a reference of `ai-rules-starting-a-project`; optional line on shell aliases and completion in `cli.md`

@@ -8,7 +8,7 @@ from typing import Callable
 import pytest
 
 from evals import run
-from evals.behaviours import address_form, refactor
+from evals.behaviours import address_form, handoff, refactor
 from evals.scenarios import SCENARIOS
 from tests.evals_records import claude_assistant, claude_prompt, codex_item, codex_message, write_jsonl
 from tests.evals_sessions import followed
@@ -192,3 +192,46 @@ def test_run_in_subprocess_does_not_wait_for_the_standard_input_of_its_caller() 
         caller.kill()
 
     assert status == 0, error
+
+
+def test_agent_command_claude_resume_continues_the_conversation_of_the_directory() -> None:
+    assert run.agent_command("claude", "p", "/tmp/w", resume=True) == ["claude", "-p", "p", "--continue"]
+
+
+def test_agent_command_codex_resume_takes_the_last_session_and_sets_the_sandbox_by_config() -> None:
+    command = run.agent_command("codex", "p", "/tmp/w", model="m1", effort="high", writes=True, resume=True)
+
+    assert command == ["codex", "exec", "resume", "--last", "--skip-git-repo-check", "-c", "sandbox_mode=workspace-write",
+                       "-m", "m1", "-c", "model_reasoning_effort=high", "p"]
+
+
+def test_agent_command_codex_resume_without_writes_stays_read_only() -> None:
+    assert "sandbox_mode=read-only" in run.agent_command("codex", "p", "/tmp/w", resume=True)
+
+
+def test_evaluate_runs_the_followup_prompts_as_resumed_sessions_in_the_same_directory(tmp_path: Path) -> None:
+    runs: list[tuple[list[str], str]] = []
+
+    run.evaluate("handoff", "codex", 1, lambda command, workdir: runs.append((command, workdir)),
+                 tmp_path / "claude", tmp_path / "codex")
+
+    (first, first_dir), (second, second_dir) = runs
+    assert "resume" not in first
+    assert second[:4] == ["codex", "exec", "resume", "--last"]
+    assert (first[-1], second[-1]) == (SCENARIOS["handoff"].prompt, SCENARIOS["handoff"].followups[0])
+    assert first_dir == second_dir
+
+
+def test_scenario_handoff_second_commit_message_needs_a_handoff_line() -> None:
+    scenario = SCENARIOS["handoff"]
+    work = [("edit", "/w/slug.py"), ("commit_message", "/w/.private/COMMIT_MESSAGE")]
+    session = [("prompt", scenario.prompt), *work, ("reply", "Refactor: none, one function"),
+               ("prompt", scenario.followups[0]), *work]
+
+    assert followed(handoff, *session, ("reply", "Handoff: not needed, small task")) == [True]
+    assert followed(handoff, *session, ("reply", "Done.")) == [False]
+
+
+@pytest.mark.parametrize("scenario", ["refactor", "handoff"])
+def test_scenario_first_prompt_asks_to_create_the_file_it_starts_without(scenario: str) -> None:
+    assert SCENARIOS[scenario].prompt.startswith("crée slug.py")

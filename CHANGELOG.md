@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `evals/audit.py` (`python3 -m evals.audit`, from the repository root): report, from Claude Code and Codex session transcripts, how often some instructions are followed (Refactor step, handoff proposal, model and effort signal, informal address, skills before the work they govern) and which skills and scoped rules were loaded. One module per behaviour in `evals/behaviours/`
+- `evals/run.py` (`python3 -m evals.run SCENARIO --agent claude|codex`): replays a fixed scenario with a real agent, headless, several times, and reports how many runs followed the instruction, judged by the audit's own detection. First scenario: `address_form` (informal address). The audit ignores the sessions of these replays
 
 ### Changed
 

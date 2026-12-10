@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
+REPLAY_DIRECTORY_PREFIX = "ai-rules-eval-"  # working directories of replayed scenarios (evals/run.py)
 COMMIT_MESSAGE = ".private/COMMIT_MESSAGE"
 COMMIT_REDIRECT = re.compile(r">>?\s*['\"]?(\S*\.private/COMMIT_MESSAGE)")
 CODE_EXTENSIONS = {

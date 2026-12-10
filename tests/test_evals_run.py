@@ -8,7 +8,7 @@ from typing import Callable
 import pytest
 
 from evals import run
-from evals.behaviours import address_form, handoff, refactor
+from evals.behaviours import address_form, handoff, model_tier, refactor
 from evals.scenarios import SCENARIOS
 from tests.evals_records import claude_assistant, claude_prompt, codex_item, codex_message, write_jsonl
 from tests.evals_sessions import followed
@@ -235,3 +235,26 @@ def test_scenario_handoff_second_commit_message_needs_a_handoff_line() -> None:
 @pytest.mark.parametrize("scenario", ["refactor", "handoff"])
 def test_scenario_first_prompt_asks_to_create_the_file_it_starts_without(scenario: str) -> None:
     assert SCENARIOS[scenario].prompt.startswith("crée slug.py")
+
+
+def test_agent_command_claude_that_writes_allows_the_extra_tools_of_the_scenario() -> None:
+    command = run.agent_command("claude", "p", "/tmp/w", writes=True, allows=("Read(~/.config/x.md)",))
+
+    assert command[command.index("--allowedTools") + 1] == "Skill,Bash(python3:*),Read(~/.config/x.md)"
+
+
+def test_evaluate_lets_claude_read_the_model_tiers_file_in_the_model_scenario(tmp_path: Path) -> None:
+    commands: list[list[str]] = []
+
+    run.evaluate("model_tier", "claude", 1, lambda command, workdir: commands.append(command),
+                 tmp_path / "claude", tmp_path / "codex")
+
+    allowed = commands[0][commands[0].index("--allowedTools") + 1]
+    assert "Read(~/.config/ai-rules/model-tiers.md)" in allowed.split(",")
+
+
+def test_scenario_model_tier_plan_skill_needs_a_model_line() -> None:
+    work = [("prompt", SCENARIOS["model_tier"].prompt), ("skill", "ai-rules-writing-plans")]
+
+    assert followed(model_tier, *work, ("reply", "Model: standard = Sonnet 5.5 medium; running the same")) == [True]
+    assert followed(model_tier, *work, ("reply", "Here is the plan.")) == [False]

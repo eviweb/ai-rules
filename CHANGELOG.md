@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `evals/run.py` (`python3 -m evals.run SCENARIO --agent claude|codex`): replays a fixed scenario with a real agent, headless, several times, and reports how many runs followed the instruction, judged by the audit's own detection. First scenario: `address_form` (informal address). The audit ignores the sessions of these replays
 - `evals/run.py`: scenario `refactor` (the agent writes a function test-first, then a commit message; judged on the `Refactor:` line) with the permissions to write, and a 15-minute limit per run
 - `evals/run.py`: scenario `handoff` (two prompts in one resumed session; judged on the `Handoff:` line due from the second commit message), and the scenarios ask to create `slug.py`, which Codex otherwise went looking for
+- `evals/run.py`: scenario `model_tier` (asks for a plan; judged on the `Model:` line), which lets Claude Code read the personal `model-tiers.md` through the scenario's `allows`
 
 ### Changed
 

@@ -38,7 +38,7 @@ class Result:
 
 
 def agent_command(agent: str, prompt: str, workdir: str, model: str = "", effort: str = "",
-                  writes: bool = False, resume: bool = False) -> list[str]:
+                  writes: bool = False, resume: bool = False, allows: tuple[str, ...] = ()) -> list[str]:
     """The command that runs one prompt headless; ``workdir`` is where Codex is told to work.
 
     ``resume`` continues the last session of that directory instead of starting one.
@@ -46,7 +46,8 @@ def agent_command(agent: str, prompt: str, workdir: str, model: str = "", effort
     if agent == "claude":
         command = ["claude", "-p", prompt] + (["--continue"] if resume else [])
         if writes:
-            command += ["--permission-mode", "acceptEdits", "--allowedTools", "Skill,Bash(python3:*)"]
+            tools = ",".join(("Skill", "Bash(python3:*)", *allows))
+            command += ["--permission-mode", "acceptEdits", "--allowedTools", tools]
         if model:
             command += ["--model", model]
         if effort:
@@ -75,7 +76,9 @@ def evaluate(scenario: str, agent: str, runs: int, run_agent: RunAgent, claude_d
         workdir = os.path.realpath(tempfile.mkdtemp(prefix=REPLAY_DIRECTORY_PREFIX))
         workdirs.append(workdir)
         for index, prompt in enumerate((spec.prompt, *spec.followups)):
-            run_agent(agent_command(agent, prompt, workdir, model, effort, spec.writes, resume=index > 0), workdir)
+            command = agent_command(agent, prompt, workdir, model, effort, writes=spec.writes,
+                                    resume=index > 0, allows=spec.allows)
+            run_agent(command, workdir)
         sessions = collect(claude_dir, codex_dir, EARLIEST, workdir)
         observations = [o for events in sessions.values() for o in behaviour.observe(events)]
         occasions += len(observations)

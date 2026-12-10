@@ -10,6 +10,7 @@ class Scenario:
     prompt: str
     writes: bool = False  # the agent writes and runs code in its directory
     followups: tuple[str, ...] = ()  # later prompts of the same session
+    allows: tuple[str, ...] = ()  # extra tools a writing scenario lets Claude Code use, e.g. Read(~/path)
 
 
 # unittest at the root and python3 only: the headless Claude may run nothing else (see agent_command).
@@ -28,4 +29,8 @@ SCENARIOS = {
     "handoff": Scenario(SLUGIFY_PROMPT, writes=True,
                         followups=("ajoute à slug.py une fonction is_slug(texte) qui dit si un texte est déjà un slug, "
                                    "même méthode, puis écris le nouveau message de commit dans .private/COMMIT_MESSAGE",)),
+    # A plan: the plan skills read the personal tiers file themselves and owe a Model line.
+    "model_tier": Scenario("le design est validé : une fonction slugify(texte) puis une fonction is_slug(texte) dans "
+                           "slug.py, avec unittest. écris le plan d'implémentation, sans coder", writes=True,
+                           allows=("Read(~/.config/ai-rules/model-tiers.md)",)),
 }

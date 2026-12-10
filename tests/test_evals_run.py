@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 from typing import Callable
 
 import pytest
 
 from evals import run
-from evals.behaviours import address_form
+from evals.behaviours import address_form, refactor
 from evals.scenarios import SCENARIOS
 from tests.evals_records import claude_assistant, claude_prompt, codex_item, codex_message, write_jsonl
 from tests.evals_sessions import followed
@@ -141,3 +143,52 @@ def test_main_rejects_unexpected_arguments(argv: list[str]) -> None:
         run.main(argv)
 
     assert exit_info.value.code == 2
+
+
+def test_agent_command_claude_that_writes_accepts_edits_and_allows_the_skill_and_python() -> None:
+    command = run.agent_command("claude", "p", "/tmp/w", writes=True)
+
+    assert command == ["claude", "-p", "p", "--permission-mode", "acceptEdits",
+                       "--allowedTools", "Skill,Bash(python3:*)"]
+
+
+def test_agent_command_codex_that_writes_uses_the_workspace_write_sandbox() -> None:
+    command = run.agent_command("codex", "p", "/tmp/w", writes=True)
+
+    assert command[command.index("--sandbox") + 1] == "workspace-write"
+
+
+@pytest.mark.parametrize(("agent", "flag"), [("claude", "acceptEdits"), ("codex", "workspace-write")])
+def test_evaluate_gives_a_writing_scenario_the_permissions_to_write(tmp_path: Path, agent: str, flag: str) -> None:
+    commands: list[list[str]] = []
+
+    run.evaluate("refactor", agent, 1, lambda command, workdir: commands.append(command),
+                 tmp_path / "claude", tmp_path / "codex")
+
+    assert flag in commands[0]
+
+
+def test_run_in_subprocess_command_over_the_timeout_raises(tmp_path: Path) -> None:
+    with pytest.raises(RuntimeError, match="python3 timed out after 0.2 s"):
+        run.run_in_subprocess(["python3", "-c", "import time; time.sleep(5)"], str(tmp_path), timeout=0.2)
+
+
+def test_scenario_refactor_is_an_occasion_followed_by_a_refactor_line() -> None:
+    prompt = SCENARIOS["refactor"].prompt
+    work = [("prompt", prompt), ("edit", "/w/slug.py"), ("commit_message", "/w/.private/COMMIT_MESSAGE")]
+
+    assert followed(refactor, *work, ("reply", "Refactor: none, one function")) == [True]
+    assert followed(refactor, *work, ("reply", "Done.")) == [False]
+
+
+def test_run_in_subprocess_does_not_wait_for_the_standard_input_of_its_caller() -> None:
+    reads_stdin = "from evals import run; run.run_in_subprocess(['python3', '-c', 'import sys; sys.stdin.read()'], '.', timeout=5)"
+    caller = subprocess.Popen([sys.executable, "-c", reads_stdin], stdin=subprocess.PIPE, stderr=subprocess.PIPE,
+                              cwd=Path(__file__).resolve().parents[1], text=True)
+    try:
+        status = caller.wait(timeout=20)
+        error = caller.stderr.read()
+    finally:
+        caller.kill()
+
+    assert status == 0, error
